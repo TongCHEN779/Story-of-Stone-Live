@@ -1,23 +1,23 @@
 import './style.css';
-import { h, esc, openModal, toast } from './dom.ts';
-import type { Chapter, EventNode, Save } from './types.ts';
+import { h, openModal, toast } from './dom.ts';
+import type { Beat, Chapter, EventNode, Save } from './types.ts';
 import { CHAPTERS, TOTAL_CHAPTERS, getChapter } from './data/index.ts';
+import { findPlace, placeAt } from './data/maps.ts';
 import { clearSave, emptySave, exportCode, importCode, loadSave, writeSave } from './store.ts';
 import {
-  codexEntries, eventsAt, isCleared, isDone, isUnlocked, loadText, loadTitles, mapsFor,
-  nextChapter, progress, resolveExcerpt,
+  beatsOf, codexEntries, isCleared, isDone, isUnlocked, loadText, loadTitles, nextChapter, openByPlace, resolveExcerpt,
 } from './game.ts';
-import type { PlaceView } from './data/maps.ts';
+import { sceneSvg, setCam, setLayers } from './scenes.ts';
+import { openWorld } from './world.ts';
 
 const app = document.getElementById('app')!;
 let save: Save = loadSave() ?? emptySave();
-const ui = { place: '' as string, map: '' as string };
-
 const persist = () => writeSave(save);
 
 /* ───────────── 首页 ───────────── */
 
 function showTitle(): void {
+  teardownGame();
   const existing = loadSave();
   const ch = getChapter(save.current);
   app.replaceChildren(
@@ -46,254 +46,367 @@ function showTitle(): void {
   );
 }
 
-/* ───────────── 章回 ───────────── */
+/* ───────────── 游戏主界面 ───────────── */
 
-function defaultPlace(ch: Chapter): string {
-  if (ch.immobile) return ch.start;
-  for (const tab of mapsFor(ch)) {
-    for (const v of tab.views) {
-      if (eventsAt(ch, save, v.place.id).open.some((e) => e.kind === 'main')) return v.place.id;
-    }
+interface Game {
+  ch: Chapter;
+  root: HTMLElement;
+  wrap: HTMLElement;
+  dialog: HTMLElement;
+  speaker: HTMLElement;
+  line: HTMLElement;
+  options: HTMLElement;
+  side: HTMLElement;
+  sideBtn: HTMLElement;
+  sideBody: HTMLElement;
+  placeTitle: HTMLElement;
+  sceneId: string;
+  layers: Set<string>;
+  ev: EventNode | null;
+  beats: Beat[];
+  i: number;
+  typing: { timer: number; full: string } | null;
+  /** 点击暂时无效（场景切换中、总图打开中） */
+  busy: boolean;
+  ready: boolean;
+  shown: EventNode[];
+  onKey: (e: KeyboardEvent) => void;
+}
+
+let G: Game | null = null;
+
+function teardownGame(): void {
+  if (G) {
+    document.removeEventListener('keydown', G.onKey);
+    if (G.typing) clearInterval(G.typing.timer);
+    G = null;
   }
-  return ch.start;
 }
 
 function enterChapter(n: number): void {
   const ch = getChapter(n);
   if (!ch) return;
+  teardownGame();
   save.current = n;
+  const valid = ch.events.some((e) => e.loc === save.at);
+  if (!valid) save.at = ch.start;
+  if (n !== save.current || !save.seen[n]) save.at = ch.start;
   persist();
-  ui.place = defaultPlace(ch);
-  ui.map = '';
-  renderPlay();
+  buildGame(ch);
   if (!save.seen[n]) {
     save.seen[n] = 1;
     persist();
-    showIntro(ch);
-  }
+    showIntro(ch, () => proceed());
+  } else proceed();
 }
 
-function showIntro(ch: Chapter): void {
-  const lines = ch.intro.map((l, i) => h('p', { style: `animation-delay:${0.6 + i * 1.1}s` }, l));
-  const m = openModal(
-    h('div', { class: 'intro' },
-      h('div', { class: 'seal' }, ch.label),
-      h('h2', {}, ch.title),
-      ch.subtitle ? h('div', { class: 'sub' }, ch.subtitle) : null,
-      h('div', { class: 'intro-lines' }, ...lines),
-      h('button', { class: 'btn primary', onclick: () => m.close() }, ch.immobile ? '睁开眼' : '灵识出窍'),
-    ),
-    { cls: 'intro-box' },
-  );
-}
+function buildGame(ch: Chapter): void {
+  const wrap = h('div', { class: 'scene-wrap' });
+  const speaker = h('div', { class: 'speaker' }, '石');
+  const line = h('p', { class: 'line' });
+  const dialog = h('div', { class: 'dialog-box hidden' }, speaker, line, h('span', { class: 'more' }, '▼'));
+  const options = h('div', { class: 'options hidden' });
+  const placeTitle = h('div', { class: 'place-title' });
+  const sideBody = h('div', { class: 'side-body' });
+  const side = h('aside', { class: 'side' },
+    h('div', { class: 'side-head' }, h('h3', {}, '原文'), h('button', { class: 'wbtn', 'aria-label': '关闭', onclick: () => toggleSide(false) }, '✕')),
+    sideBody);
+  const sideBtn = h('button', { class: 'hbtn', onclick: () => toggleSide() }, '原文', h('i', { class: 'dot' }));
+  const prog = h('span', { class: 'hud-prog' });
+  const hud = h('header', { class: 'hud' },
+    h('div', { class: 'hud-left' }, h('span', { class: 'seal' }, ch.label), h('span', { class: 'hud-title' }, ch.title), prog),
+    h('nav', { class: 'hud-right' },
+      sideBtn,
+      h('button', { class: 'hbtn', onclick: () => showWorld(true) }, '总图'),
+      h('button', { class: 'hbtn', onclick: openMenu }, '菜单')));
+  const root = h('div', { class: 'game' }, wrap, h('div', { class: 'vignette' }), hud, placeTitle, options, dialog, side);
 
-function renderPlay(): void {
-  const ch = getChapter(save.current);
-  if (!ch) return showTitle();
-  const tabs = mapsFor(ch);
-  // 选中的地点决定当前地图；没选地点时按标签页
-  const tab = tabs.find((t) => t.views.some((v) => v.place.id === ui.place))
-    ?? tabs.find((t) => t.map.id === ui.map) ?? tabs[0];
-  ui.map = tab.map.id;
-  const prog = progress(ch, save);
-
-  const header = h('header', { class: 'bar' },
-    h('div', { class: 'bar-title' },
-      h('span', { class: 'seal' }, ch.label),
-      h('span', { class: 'bar-name' }, ch.title),
-      ch.subtitle ? h('span', { class: 'bar-sub' }, ch.subtitle) : null,
-    ),
-    h('div', { class: 'bar-prog', title: '必经事件完成数' },
-      h('div', { class: 'bar-prog-fill', style: `width:${(prog.mainDone / prog.mainTotal) * 100}%` }),
-      h('span', {}, `${prog.mainDone} / ${prog.mainTotal}`),
-    ),
-    h('nav', { class: 'bar-nav' },
-      ch.anchor === 'baoyu'
-        ? h('button', {
-            class: 'btn small', title: '随玉：只见宝玉所在之事；离体：灵识去别处探听',
-            onclick: () => { save.mode = save.mode === 'baoyu' ? 'free' : 'baoyu'; persist(); renderPlay(); },
-          }, save.mode === 'baoyu' ? '随玉' : '离体')
-        : null,
-      h('button', { class: 'btn small', onclick: openChapterList }, '目录'),
-      h('button', { class: 'btn small', onclick: openCodex }, '图鉴'),
-      h('button', { class: 'btn small', onclick: openSaveDialog }, '存档'),
-      h('button', { class: 'btn small', onclick: showTitle }, '首页'),
-    ),
-  );
-
-  const tabBar = ch.immobile || tabs.length < 2 ? null : h('div', { class: 'tabs' },
-    ...tabs.map((t) => h('button', {
-      class: `tab ${t.map.id === ui.map ? 'on' : ''}`,
-      onclick: () => { ui.map = t.map.id; ui.place = ''; renderPlay(); },
-    }, t.map.name)));
-
-  const mapBox = h('div', { class: 'map' });
-  mapBox.innerHTML = mapSvg(ch, tab.map.id, tab.views, tab.map.links ?? []);
-  mapBox.querySelectorAll<SVGGElement>('g.place').forEach((g) => {
-    g.addEventListener('click', () => { ui.place = g.dataset.id!; renderPlay(); });
+  const onKey = (e: KeyboardEvent) => {
+    if (document.querySelector('.modal, .world')) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+      if ((document.activeElement as HTMLElement | null)?.tagName === 'BUTTON') return;
+      e.preventDefault();
+      advance();
+    } else if (e.key === 't' || e.key === 'T') toggleSide();
+    else if (e.key === 'm' || e.key === 'M') showWorld(true);
+  };
+  document.addEventListener('keydown', onKey);
+  root.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('button, .side, .options, .card')) return;
+    advance();
   });
 
-  const clearBox = isCleared(ch, save) ? clearBanner(ch) : null;
-
-  app.replaceChildren(h('div', { class: 'play' }, header,
-    h('div', { class: 'stage' },
-      h('div', { class: 'stage-map' }, tabBar, ch.immobile ? stoneScene() : mapBox),
-      placePanel(ch, tab.views),
-    ),
-    clearBox));
-}
-
-function stoneScene(): HTMLElement {
-  const box = h('div', { class: 'map stone-scene' });
-  box.innerHTML = `<svg viewBox="0 0 800 500" role="img" aria-label="青埂峰下的一块顽石">
-    <path class="mtn" d="M0 420 L120 260 L210 340 L330 190 L470 360 L560 280 L690 400 L800 330 L800 500 L0 500Z"/>
-    <path class="mtn far" d="M0 360 L90 300 L180 350 L280 260 L400 340 L520 250 L640 330 L800 270 L800 500 L0 500Z"/>
-    <ellipse class="stone-body" cx="400" cy="372" rx="92" ry="64"/>
-    <path class="stone-hl" d="M338 352 Q372 318 420 326" />
-    <circle class="stone-eye" cx="372" cy="360" r="5"/><circle class="stone-eye" cx="430" cy="360" r="5"/>
-    <text x="400" y="470" class="place-label" text-anchor="middle">青埂峰下</text>
-  </svg>`;
-  return box;
-}
-
-function mapSvg(ch: Chapter, mapId: string, views: PlaceView[], links: [string, string][]): string {
-  const byId = new Map(views.map((v) => [v.place.id, v]));
-  const deco = mapId === 'xu'
-    ? `<path class="mtn far" d="M0 400 L110 300 L220 380 L340 260 L470 390 L600 290 L720 380 L800 330 L800 500 L0 500Z"/>
-       <path class="cloud" d="M420 90 q20-26 48-10 q22-20 46 4 q26-4 28 18 h-130 q-6-8 8-12z"/>
-       <path class="cloud" d="M110 120 q16-20 38-8 q18-14 36 4 h-84 q-4-6 10-8z"/>`
-    : mapId === 'gusu'
-    ? `<path class="water" d="M0 250 q80-24 160 0 t160 0 t160 0 t160 0 t160 0"/>
-       <path class="water" d="M0 280 q80-24 160 0 t160 0 t160 0 t160 0 t160 0"/>
-       <path class="water" d="M0 440 q80-18 160 0 t160 0 t160 0 t160 0 t160 0"/>`
-    : '';
-  const lines = links
-    .filter(([a, b]) => byId.has(a) && byId.has(b))
-    .map(([a, b]) => {
-      const A = byId.get(a)!.place, B = byId.get(b)!.place;
-      return `<line class="link" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
-    }).join('');
-  const nodes = views.map((v) => {
-    const ev = eventsAt(ch, save, v.place.id);
-    const total = ev.open.length + ev.done.length + ev.locked.length;
-    const state = ev.open.length ? 'ready' : total === 0 ? 'idle' : ev.locked.length ? 'wait' : 'cleared';
-    const sel = ui.place === v.place.id ? ' sel' : '';
-    return `<g class="place ${state}${sel}" data-id="${v.place.id}" tabindex="0">
-      ${state === 'ready' ? `<circle class="ring" cx="${v.place.x}" cy="${v.place.y}" r="22"/>` : ''}
-      <circle class="dot" cx="${v.place.x}" cy="${v.place.y}" r="15"/>
-      ${ev.open.length ? `<text class="badge" x="${v.place.x}" y="${v.place.y + 5}" text-anchor="middle">${ev.open.length}</text>` : state === 'cleared' ? `<text class="badge" x="${v.place.x}" y="${v.place.y + 5}" text-anchor="middle">✓</text>` : ''}
-      <text class="place-label" x="${v.place.x}" y="${v.place.y + 40}" text-anchor="middle">${esc(v.name)}</text>
-    </g>`;
-  }).join('');
-  return `<svg viewBox="0 0 800 500" role="img" aria-label="地图">${deco}${lines}${nodes}</svg>`;
-}
-
-function placePanel(ch: Chapter, views: PlaceView[]): HTMLElement {
-  const view = views.find((v) => v.place.id === ui.place);
-  if (!view) {
-    return h('aside', { class: 'panel' }, h('p', { class: 'hint' }, '点选地图上的一处，灵识便落在那里。亮圈处有事可探。'));
-  }
-  const ev = eventsAt(ch, save, view.place.id);
-  const row = (e: EventNode, state: 'open' | 'done') =>
-    h('li', { class: `ev ${state}` },
-      h('button', { onclick: () => openReader(ch, e) },
-        h('span', { class: 'ev-mark' }, state === 'done' ? '✓' : e.kind === 'main' ? '◆' : e.kind === 'hidden' ? '✦' : '◇'),
-        h('span', { class: 'ev-title' }, e.title),
-        e.kind !== 'main' ? h('span', { class: 'ev-tag' }, e.kind === 'hidden' ? '隐' : '旁') : null,
-      ));
-  const none = !ev.open.length && !ev.done.length && !ev.locked.length;
-  return h('aside', { class: 'panel' },
-    h('h3', {}, view.name),
-    view.sub ? h('p', { class: 'place-sub' }, view.sub) : null,
-    none ? h('p', { class: 'hint' }, '此刻这里没有什么事可探。') : null,
-    h('ul', { class: 'evs' },
-      ...ev.open.map((e) => row(e, 'open')),
-      ...ev.done.map((e) => row(e, 'done'))),
-    ev.locked.length ? h('p', { class: 'hint locked-note' }, `此处还有 ${ev.locked.length} 件事，待前事看过方可得知。`) : null,
-    ev.open.length === 0 && !none && ev.locked.length === 0 && !isCleared(ch, save)
-      ? h('p', { class: 'hint' }, '这里的事都看过了，去别处看看吧。') : null,
-  );
-}
-
-function clearBanner(ch: Chapter): HTMLElement {
-  const next = nextChapter(ch);
-  return h('div', { class: 'clear' },
-    h('span', { class: 'seal red' }, '圆满'),
-    h('span', {}, `${ch.label}所有必经之事都已看过。`),
-    next
-      ? h('button', { class: 'btn primary', onclick: () => enterChapter(next.n) }, `进入${next.label} · ${next.title}`)
-      : h('span', { class: 'soon' }, `${ch.n + 1 > TOTAL_CHAPTERS ? '全书完' : `第 ${ch.n + 1} 回尚在编写中，敬请期待`}`),
-  );
-}
-
-/* ───────────── 阅读浮层 ───────────── */
-
-type Step = { kind: 'voice' | 'quote' | 'after'; text: string; verse?: boolean; src?: string };
-
-async function openReader(ch: Chapter, ev: EventNode): Promise<void> {
-  let steps: Step[];
-  try {
-    steps = [{ kind: 'voice', text: ev.voice }];
-    for (const p of ev.pages) {
-      const n = p.ch ?? (ch.n === 0 ? 1 : ch.n);
-      const text = await loadText(n);
-      const t = resolveExcerpt(text, p);
-      if (!t) throw new Error(`找不到原文：${p.from}`);
-      steps.push({ kind: 'quote', text: t, verse: p.verse, src: `《红楼梦》第${n}回` });
-    }
-    if (ev.after) steps.push({ kind: 'after', text: ev.after });
-  } catch (e) {
-    toast(`原文读取失败：${(e as Error).message}`);
-    return;
-  }
-  const already = isDone(save, ev);
-  let i = 0;
-  const body = h('div', { class: 'reader-body' });
-  const dots = h('div', { class: 'dots' });
-  const prev = h('button', { class: 'btn small', onclick: () => go(-1) }, '上一页');
-  const next = h('button', { class: 'btn primary', onclick: () => go(1) }, '');
-  const m = openModal(
-    h('div', { class: 'reader' },
-      h('div', { class: 'reader-head' }, h('span', { class: 'seal' }, ev.kind === 'main' ? '必经' : ev.kind === 'hidden' ? '隐' : '旁'), h('h2', {}, ev.title)),
-      body, h('div', { class: 'reader-foot' }, prev, dots, next)),
-    { cls: 'reader-box' },
-  );
-  const finish = () => {
-    if (!already) {
-      const wasCleared = isCleared(ch, save);
-      save.done[ev.id] = 1;
-      if (ev.collect && !save.collected[ev.collect.id]) {
-        save.collected[ev.collect.id] = 1;
-        toast(`图鉴 · 得「${ev.collect.name}」`);
-      }
-      persist();
-      m.close();
-      renderPlay();
-      if (!wasCleared && isCleared(ch, save)) toast(`${ch.label}圆满`);
-    } else m.close();
+  G = {
+    ch, root, wrap, dialog, speaker, line, options, side, sideBtn, sideBody, placeTitle,
+    sceneId: '', layers: new Set(), ev: null, beats: [], i: -1, typing: null, busy: false, ready: false, shown: [], onKey,
   };
-  function go(d: number) {
-    if (d > 0 && i === steps.length - 1) return finish();
-    i = Math.max(0, Math.min(steps.length - 1, i + d));
-    draw();
-  }
-  function draw() {
-    const s = steps[i];
-    body.className = `reader-body ${s.kind}`;
-    if (s.kind === 'voice') {
-      body.replaceChildren(h('div', { class: 'label' }, '石头心语'), h('p', { class: 'voice-text' }, s.text));
-    } else if (s.kind === 'after') {
-      body.replaceChildren(h('div', { class: 'label' }, '心中所记'), h('p', { class: 'voice-text' }, s.text));
-    } else {
-      const lines = s.text.split('\n').map((l) => h('p', {}, l));
-      body.replaceChildren(h('div', { class: 'label' }, `原文 · ${s.src}`), h('div', { class: `quote ${s.verse ? 'verse' : ''}` }, ...lines));
+  const updateProg = () => {
+    const main = ch.events.filter((e) => e.kind === 'main');
+    prog.textContent = `${main.filter((e) => isDone(save, e)).length} / ${main.length}`;
+  };
+  (G as any).updateProg = updateProg;
+  updateProg();
+  G.shown = ch.events.filter((e) => isDone(save, e));
+  app.replaceChildren(root);
+  const place = findPlace(save.at);
+  const first = ch.events.find((e) => e.loc === save.at && !isDone(save, e)) ?? ch.events.find((e) => !isDone(save, e)) ?? ch.events[0];
+  showScene(first.scene, first.show ?? [], [800, 450, 1]);
+  void place;
+  renderSide();
+}
+
+/** 切换场景（交叉淡入）或只更新图层 */
+function showScene(id: string, layers: string[], cam?: [number, number, number]): void {
+  const g = G!;
+  if (g.sceneId !== id) {
+    const old = g.wrap.querySelector('.scene-svg');
+    const holder = h('div', { class: 'scene-holder in' });
+    holder.innerHTML = sceneSvg(id);
+    g.wrap.append(holder);
+    if (old) {
+      const oh = old.parentElement!;
+      oh.classList.add('out');
+      setTimeout(() => oh.remove(), 1000);
     }
-    body.scrollTop = 0;
-    prev.disabled = i === 0;
-    next.textContent = i === steps.length - 1 ? (already ? '合卷' : '记下此事') : '下一页';
-    dots.replaceChildren(...steps.map((_, k) => h('i', { class: k === i ? 'on' : '' })));
+    g.sceneId = id;
+    g.layers = new Set();
   }
-  draw();
+  layers.forEach((l) => g.layers.add(l));
+  const svg = g.wrap.querySelector('.scene-holder:last-child')!;
+  setLayers(svg, g.layers);
+  if (cam) setCam(svg, cam);
+}
+
+function currentSvgRoot(): Element {
+  return G!.wrap.querySelector('.scene-holder:last-child')!;
+}
+
+/* 旁白：逐字出现，点击补全或进入下一句 */
+function typeLine(text: string, after: boolean): void {
+  const g = G!;
+  g.speaker.textContent = after ? '石 · 心中' : '石';
+  g.dialog.classList.toggle('after', after);
+  g.dialog.classList.remove('hidden', 'done');
+  g.line.textContent = '';
+  if (g.typing) clearInterval(g.typing.timer);
+  let k = 0;
+  const timer = window.setInterval(() => {
+    k++;
+    g.line.textContent = text.slice(0, k);
+    if (k >= text.length) finishTyping();
+  }, 55);
+  g.typing = { timer, full: text };
+}
+
+function finishTyping(): void {
+  const g = G!;
+  if (!g.typing) return;
+  clearInterval(g.typing.timer);
+  g.line.textContent = g.typing.full;
+  g.typing = null;
+  g.dialog.classList.add('done');
+}
+
+function advance(): void {
+  const g = G;
+  if (!g || g.busy || !g.ready) return;
+  if (g.typing) return finishTyping();
+  if (!g.ev) return;
+  g.i++;
+  if (g.i >= g.beats.length) return finishEvent();
+  const b = g.beats[g.i];
+  if (b.show || b.cam) showScene(g.sceneId, b.show ?? [], b.cam ?? [800, 450, 1]);
+  typeLine(b.text, b.kind === 'after');
+}
+
+function startEvent(ev: EventNode): void {
+  const g = G!;
+  g.ev = ev;
+  g.beats = beatsOf(ev);
+  g.i = -1;
+  g.ready = false;
+  g.options.classList.add('hidden');
+  g.dialog.classList.add('hidden');
+  const newPlace = save.at !== ev.loc || !save.visited[ev.loc];
+  save.at = ev.loc;
+  save.visited[ev.loc] = 1;
+  persist();
+  if (!g.shown.includes(ev)) g.shown.push(ev);
+  g.shown.sort((a, b) => g.ch.events.indexOf(a) - g.ch.events.indexOf(b));
+  showScene(ev.scene, ev.show ?? [], g.beats[0]?.cam ?? [800, 450, 1]);
+  renderSide(ev, true);
+  let delay = 700;
+  if (newPlace || g.placeTitle.dataset.at !== ev.loc) {
+    const v = placeAt(findPlace(ev.loc)!, g.ch.n);
+    g.placeTitle.dataset.at = ev.loc;
+    g.placeTitle.replaceChildren(h('div', { class: 'pt-name' }, v?.name ?? ''));
+    if (v?.sub) g.placeTitle.append(h('div', { class: 'pt-sub' }, v.sub));
+    g.placeTitle.classList.remove('show');
+    void g.placeTitle.offsetWidth;
+    g.placeTitle.classList.add('show');
+    delay = 1900;
+  }
+  g.busy = true;
+  setTimeout(() => {
+    if (G !== g) return;
+    g.busy = false;
+    g.ready = true;
+    advance();
+  }, delay);
+}
+
+function finishEvent(): void {
+  const g = G!;
+  const ev = g.ev!;
+  const ch = g.ch;
+  const wasCleared = isCleared(ch, save);
+  save.done[ev.id] = 1;
+  if (ev.collect && !save.collected[ev.collect.id]) {
+    save.collected[ev.collect.id] = 1;
+    toast(`图鉴 · 得「${ev.collect.name}」`);
+  }
+  persist();
+  (g as any).updateProg();
+  g.ev = null;
+  g.ready = false;
+  g.dialog.classList.add('hidden');
+  if (!wasCleared && isCleared(ch, save)) toast(`${ch.label}圆满`);
+  proceed();
+}
+
+/** 一件事看完后：继续本处的事、前往下一处，或本回圆满 */
+function proceed(): void {
+  const g = G;
+  if (!g) return;
+  const ch = g.ch;
+  const open = openByPlace(ch, save);
+  const here = open.get(save.at) ?? [];
+  const elsewhere = [...open.keys()].filter((k) => k !== save.at);
+  const cleared = isCleared(ch, save);
+  g.ready = false;
+
+  if (here.length === 1 && here[0].kind === 'main') return startEvent(here[0]);
+
+  const withMain = elsewhere.filter((k) => open.get(k)!.some((e) => e.kind === 'main'));
+  const dests = withMain.length ? withMain : elsewhere;
+  const opts: (HTMLElement | null)[] = [];
+  const title = here.length ? '此处还有可探之事' : dests.length ? '此处已无事，该去下一处了' : cleared ? `${ch.label}圆满` : '这里暂时无事可探';
+  for (const e of here) {
+    opts.push(h('button', { class: 'opt', onclick: () => startEvent(e) },
+      h('span', {}, e.title), e.kind !== 'main' ? h('em', {}, e.kind === 'hidden' ? '隐' : '旁') : null));
+  }
+  if (dests.length) {
+    const names = dests.map((d) => placeAt(findPlace(d)!, ch.n)?.name ?? '').join('、');
+    opts.push(h('button', { class: 'opt go', onclick: () => showWorld(false, dests) }, h('span', {}, `前往 · ${names}`), h('em', {}, '总图')));
+  }
+  if (cleared) {
+    const next = nextChapter(ch);
+    opts.push(next
+      ? h('button', { class: 'opt next', onclick: () => enterChapter(next.n) }, h('span', {}, `进入${next.label} · ${next.title}`))
+      : h('p', { class: 'opt-note' }, ch.n + 1 > TOTAL_CHAPTERS ? '全书完。' : `第 ${ch.n + 1} 回尚在编写中，敬请期待。`));
+  }
+  g.options.replaceChildren(h('div', { class: 'opt-title' }, title), ...opts.filter((x): x is HTMLElement => !!x));
+  g.options.classList.remove('hidden');
+}
+
+/* ───────────── 总图 ───────────── */
+
+function showWorld(browseOnly: boolean, dests: string[] = []): void {
+  const g = G;
+  if (!g) return;
+  const midEvent = !!g.ev;
+  g.busy = true;
+  openWorld({
+    ch: g.ch, save, current: save.at, dests, browseOnly: browseOnly && midEvent,
+    onEnter: (id) => {
+      save.at = id;
+      save.visited[id] = 1;
+      persist();
+      g.options.classList.add('hidden');
+      g.busy = false;
+      proceed();
+    },
+    onClose: () => { setTimeout(() => { g.busy = false; }, 50); },
+  });
+}
+
+/* ───────────── 原文侧栏 ───────────── */
+
+const quoteCache = new Map<string, Promise<string[]>>();
+function quotesOf(ch: Chapter, ev: EventNode): Promise<string[]> {
+  let p = quoteCache.get(ev.id);
+  if (!p) {
+    p = Promise.all(ev.pages.map(async (pg) => {
+      const n = pg.ch ?? (ch.n === 0 ? 1 : ch.n);
+      const t = await loadText(n);
+      return resolveExcerpt(t, pg) ?? '';
+    }));
+    quoteCache.set(ev.id, p);
+  }
+  return p;
+}
+
+function toggleSide(force?: boolean): void {
+  const g = G;
+  if (!g) return;
+  const on = force ?? !g.side.classList.contains('on');
+  g.side.classList.toggle('on', on);
+  g.root.classList.toggle('side-on', on);
+  if (on) {
+    g.sideBtn.classList.remove('has-new');
+    g.sideBody.querySelector('.src.current')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+}
+
+function renderSide(current?: EventNode, isNew = false): void {
+  const g = G!;
+  const ch = g.ch;
+  g.sideBody.replaceChildren();
+  if (!g.shown.length) g.sideBody.append(h('p', { class: 'hint' }, '随着剧情推进，这里会收入相应的《红楼梦》原文。'));
+  for (const ev of g.shown) {
+    const sec = h('section', { class: `src ${ev === current ? 'current' : ''}` });
+    const v = placeAt(findPlace(ev.loc)!, ch.n);
+    sec.append(h('h4', {}, ev.title), h('div', { class: 'src-where' }, v?.name ?? ''));
+    g.sideBody.append(sec);
+    quotesOf(ch, ev).then((qs) => {
+      qs.forEach((q, i) => {
+        const verse = ev.pages[i].verse;
+        sec.append(h('div', { class: `quote ${verse ? 'verse' : ''}` }, ...q.split('\n').map((l) => h('p', {}, l))));
+      });
+    }, () => sec.append(h('p', { class: 'hint' }, '原文读取失败。')));
+  }
+  if (isNew && !g.side.classList.contains('on')) g.sideBtn.classList.add('has-new');
+  if (g.side.classList.contains('on')) g.sideBody.querySelector('.src.current')?.scrollIntoView({ block: 'start' });
+}
+
+/* ───────────── 开场卡 ───────────── */
+
+function showIntro(ch: Chapter, done: () => void): void {
+  const g = G!;
+  g.busy = true;
+  const lines = ch.intro.map((l, i) => h('p', { style: `animation-delay:${0.8 + i * 1.4}s` }, l));
+  const card = h('div', { class: 'card intro-card' },
+    h('div', { class: 'seal' }, ch.label),
+    h('h2', {}, ch.title),
+    ch.subtitle ? h('div', { class: 'sub' }, ch.subtitle) : null,
+    h('div', { class: 'intro-lines' }, ...lines),
+    h('button', { class: 'btn primary', style: `animation-delay:${0.8 + ch.intro.length * 1.4}s`, onclick: () => { card.classList.add('out'); setTimeout(() => card.remove(), 600); g.busy = false; done(); } }, ch.immobile ? '睁开眼' : '灵识出窍'));
+  g.root.append(card);
+}
+
+/* ───────────── 菜单 ───────────── */
+
+function openMenu(): void {
+  const m = openModal(h('div', { class: 'dialog' },
+    h('h2', {}, '菜单'),
+    h('div', { class: 'menu' },
+      h('button', { class: 'btn', onclick: () => { m.close(); openChapterList(); } }, '章回目录'),
+      h('button', { class: 'btn', onclick: () => { m.close(); openCodex(); } }, '图鉴'),
+      h('button', { class: 'btn', onclick: () => { m.close(); openSaveDialog(); } }, '存档 / 读档'),
+      G?.ch.anchor === 'baoyu'
+        ? h('button', { class: 'btn', onclick: () => { save.mode = save.mode === 'baoyu' ? 'free' : 'baoyu'; persist(); m.close(); proceed(); } }, save.mode === 'baoyu' ? '切换为离体探听' : '切换为随玉')
+        : null,
+      h('button', { class: 'btn', onclick: () => { m.close(); showTitle(); } }, '回到首页'))));
 }
 
 /* ───────────── 目录 / 图鉴 / 存档 ───────────── */

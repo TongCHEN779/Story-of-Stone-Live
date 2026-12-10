@@ -1,7 +1,5 @@
-import type { Chapter, EventNode, Save, ChapterText, Excerpt } from './types.ts';
+import type { Beat, Chapter, EventNode, Save, ChapterText, Excerpt } from './types.ts';
 import { CHAPTERS, getChapter } from './data/index.ts';
-import { MAPS, placeAt, type PlaceView } from './data/maps.ts';
-import type { MapDef } from './types.ts';
 
 export const isDone = (s: Save, e: EventNode) => !!s.done[e.id];
 
@@ -60,22 +58,29 @@ export function isUnlocked(n: number, s: Save): boolean {
   return !!prev && isCleared(prev, s);
 }
 
-export interface MapTab {
-  map: MapDef;
-  views: PlaceView[];
+/** 各地点现在可进入的事件（按地点分组，已按随玉/离体模式过滤） */
+export function openByPlace(ch: Chapter, s: Save): Map<string, EventNode[]> {
+  const m = new Map<string, EventNode[]>();
+  for (const e of ch.events) {
+    if (isAvailable(s, e) && modeAllows(ch, s, e)) {
+      const list = m.get(e.loc) ?? [];
+      list.push(e);
+      m.set(e.loc, list);
+    }
+  }
+  return m;
 }
 
-/** 本回要显示的地图：必须有事件发生在其中；地点按当前章回的存废与改名显示 */
-export function mapsFor(ch: Chapter): MapTab[] {
-  const locs = new Set(ch.events.map((e) => e.loc));
-  const tabs: MapTab[] = [];
-  for (const map of MAPS) {
-    if (map.from > ch.n) continue;
-    if (!map.places.some((p) => locs.has(p.id))) continue;
-    const views = map.places.map((p) => placeAt(p, ch.n)).filter((v): v is PlaceView => !!v);
-    tabs.push({ map, views });
-  }
-  return tabs;
+const SENT = /[^。！？]+[。！？]?[”’」』]*/g;
+
+/** 事件的旁白分句：手写的 beats 优先，否则把 voice 与 after 按句拆开 */
+export function beatsOf(e: EventNode): Beat[] {
+  if (e.beats?.length) return e.beats;
+  const split = (t: string) => (t.match(SENT) ?? [t]).map((x) => x.trim()).filter(Boolean);
+  return [
+    ...split(e.voice).map((text): Beat => ({ text, kind: 'voice' })),
+    ...(e.after ? split(e.after).map((text): Beat => ({ text, kind: 'after' })) : []),
+  ];
 }
 
 /** 在某回原文里截取 excerpt 指向的一段，找不到返回 null。 */

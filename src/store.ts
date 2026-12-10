@@ -3,7 +3,7 @@ import type { Save } from './types.ts';
 const KEY = 'story-of-stone-save-v1';
 
 export function emptySave(): Save {
-  return { v: 1, current: 0, done: {}, collected: {}, seen: {}, mode: 'free' };
+  return { v: 1, current: 0, done: {}, collected: {}, seen: {}, mode: 'free', visited: {}, at: '' };
 }
 
 export function loadSave(): Save | null {
@@ -38,6 +38,8 @@ function normalize(o: any): Save {
   s.done = o.done && typeof o.done === 'object' ? o.done : {};
   s.collected = o.collected && typeof o.collected === 'object' ? o.collected : {};
   s.seen = o.seen && typeof o.seen === 'object' ? o.seen : {};
+  s.visited = o.visited && typeof o.visited === 'object' ? o.visited : {};
+  s.at = typeof o.at === 'string' ? o.at : '';
   s.mode = o.mode === 'baoyu' ? 'baoyu' : 'free';
   return s;
 }

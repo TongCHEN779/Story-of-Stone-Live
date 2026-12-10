@@ -15,6 +15,16 @@ export interface CodexEntry {
   note: string;
 }
 
+/** 一句旁白（石头的第一人称），逐字显示，点击进入下一句 */
+export interface Beat {
+  text: string;
+  kind?: 'voice' | 'after';
+  /** 从这一句起，场景里再显示这些图层 */
+  show?: string[];
+  /** 镜头：[中心x, 中心y, 放大倍数]，场景坐标 1600×900 */
+  cam?: [number, number, number];
+}
+
 export interface EventNode {
   id: string;
   title: string;
@@ -26,8 +36,14 @@ export interface EventNode {
   needs?: string[];
   /** 宝玉在场（仅 anchor === 'baoyu' 的章回使用：随玉模式只显示在场事件，离体模式显示其余） */
   withBaoyu?: boolean;
-  /** 石头的第一人称心语（自撰） */
+  /** 场景插画 id（见 scenes.ts） */
+  scene: string;
+  /** 场景里一开始就显示的图层 */
+  show?: string[];
+  /** 石头的第一人称心语（自撰）；没有写 beats 时按句拆成旁白 */
   voice: string;
+  /** 手写的旁白分句（可带图层与镜头）；缺省由 voice 与 after 自动拆分 */
+  beats?: Beat[];
   /** 原文页（按顺序翻阅） */
   pages: Excerpt[];
   /** 读完后的感悟 */
@@ -51,6 +67,16 @@ export interface Chapter {
   events: EventNode[];
 }
 
+export interface Region {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: 'peak' | 'sky' | 'city' | 'town';
+}
+
 export interface PlaceVariant {
   from: number;
   name?: string;
@@ -63,20 +89,12 @@ export interface Place {
   sub?: string;
   x: number;
   y: number;
+  region: string;
   /** 自第几回起存在 / 至第几回止 */
   from?: number;
   until?: number;
   /** 随章回改变的名称与说明（取 from 不超过当前回的最后一项） */
   variants?: PlaceVariant[];
-}
-
-export interface MapDef {
-  id: string;
-  name: string;
-  /** 自第几回起这张地图才可能出现 */
-  from: number;
-  places: Place[];
-  links?: [string, string][];
 }
 
 export interface Save {
@@ -86,6 +104,10 @@ export interface Save {
   collected: Record<string, 1>;
   seen: Record<number, 1>;
   mode: 'baoyu' | 'free';
+  /** 去过的地点（总图上点亮） */
+  visited: Record<string, 1>;
+  /** 当前所在地点 */
+  at: string;
 }
 
 export interface ChapterText {
