@@ -15,6 +15,8 @@ export const REGIONS: Region[] = [
   { id: 'jing', name: '神京', x: 470, y: 250, w: 440, h: 310, kind: 'city' },
   { id: 'gusu', name: '姑苏', x: 1000, y: 580, w: 560, h: 290, kind: 'town' },
   { id: 'yangzhou', name: '扬州', x: 900, y: 380, w: 300, h: 100, kind: 'town' },
+  { id: 'nongcun', name: '乡村', x: 310, y: 610, w: 230, h: 110, kind: 'town' },
+  { id: 'jiaowai', name: '城郊', x: 920, y: 250, w: 190, h: 110, kind: 'town' },
   { id: 'jinling', name: '金陵', x: 680, y: 640, w: 170, h: 90, kind: 'town' },
 ];
 
@@ -47,6 +49,13 @@ export const PLACES: Place[] = [
   { id: 'xingyuan', name: '贾赦院', sub: '荣府花园隔断出来的另一所院落', x: 520, y: 335, region: 'jing', icon: 'hall', from: 3 },
   { id: 'rongxi', name: '荣禧堂', sub: '荣国府正堂，王夫人东耳房', x: 680, y: 350, region: 'jing', icon: 'hall', from: 3 },
   { id: 'lixiang', name: '梨香院', sub: '荣府东北角，当日荣公养静之所', x: 820, y: 505, region: 'jing', icon: 'house', from: 4 },
+  { id: 'liujia', name: '刘姥姥家', sub: '城外乡下，狗儿家', x: 420, y: 660, region: 'nongcun', icon: 'house', from: 6 },
+  { id: 'fengyuan', name: '凤姐院', sub: '王熙凤的住处，贾琏夫妇', x: 690, y: 440, region: 'jing', icon: 'hall', from: 6 },
+  { id: 'jiashu', name: '贾家家塾', sub: '族中子弟的义学', x: 860, y: 555, region: 'jing', icon: 'house', from: 9 },
+  { id: 'jinjia', name: '金荣家', sub: '璜大奶奶的娘家', x: 470, y: 545, region: 'jing', icon: 'street', from: 10 },
+  { id: 'jidian', name: '城外路祭处', sub: '送殡的大路', x: 960, y: 310, region: 'jiaowai', icon: 'street', from: 14 },
+  { id: 'tiejian', name: '铁槛寺', sub: '宁荣二公香火院', x: 1040, y: 290, region: 'jiaowai', icon: 'temple', from: 15 },
+  { id: 'mantou', name: '馒头庵', sub: '水月庵，智能儿所在', x: 1010, y: 340, region: 'jiaowai', icon: 'temple', from: 15 },
   // 金陵
   { id: 'yingtian', name: '应天府衙', sub: '金陵，新任知府贾雨村', x: 760, y: 690, region: 'jinling', icon: 'gate', from: 3 },
   // 太虚幻境内
@@ -82,6 +91,13 @@ export const LINKS: [string, string][] = [
   ['linfu', 'cunsi'],
   ['zhitong', 'cunsi'],
   ['rongmen', 'jiamu'],
+  ['rongmen', 'fengyuan'],
+  ['rongmen', 'jiashu'],
+  ['rongmen', 'liujia'],
+  ['ningfu', 'jiashu'],
+  ['ningfu', 'jidian'],
+  ['jidian', 'tiejian'],
+  ['tiejian', 'mantou'],
   ['rongmen', 'xingyuan'],
   ['rongmen', 'rongxi'],
   ['ningfu', 'lixiang'],

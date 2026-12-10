@@ -1,0 +1,87 @@
+import type { Chapter } from '../../types.ts';
+
+export const ch09: Chapter = {
+  n: 9,
+  label: "第九回",
+  title: "恋风流情友入家塾",
+  subtitle: "起嫌疑顽童闹学堂",
+  intro: [
+    "宝玉要上学了。",
+    "一个家里有几百个女孩，却只有几个半大的男孩读书，这就够热闹了。",
+    "我挂在他胸前，进了一间满是“龙蛇混杂”的学堂。",
+  ],
+  anchor: 'none',
+  start: "jiamu",
+  events: [
+    {
+      id: "e9_1",
+      title: "贾政训话",
+      loc: "rongxi",
+      scene: "rongxi",
+      show: ["wang"],
+      kind: "main",
+      voice: "择定了日子，宝玉去给父亲辞行。贾政冷笑：“你如果再提‘上学’两个字，连我也羞死了。”又吩咐李贵：“只是别叫他在家里混闹。”",
+      pages: [
+        { from: "话说秦业父子", to: "去是正理。" },
+        { from: "仔细看站脏了", to: "说话儿呢。" },
+      ],
+    },
+    {
+      id: "e9_2",
+      title: "辞黛玉",
+      loc: "jiamu",
+      scene: "hall",
+      show: ["sisters", "baoyu"],
+      kind: "main",
+      needs: ["e9_1"],
+      voice: "临走，他忽然想起还没跟黛玉辞别，便忙到黛玉房中。黛玉在窗下对镜，听他说“我上学去了”，笑道：“好，这一去，可定要‘蟾宫折桂’了。”",
+      pages: [
+        { from: "于是二人见过", to: "上学去了。" },
+      ],
+    },
+    {
+      id: "e9_3",
+      title: "贾家家塾",
+      loc: "jiashu",
+      scene: "study",
+      kind: "main",
+      needs: ["e9_2"],
+      voice: "义学离荣府不到一里，是始祖所立，让族中穷子弟读书。我看着这间学堂：书声不大，人声不小，“一龙生九种，种种各别”。",
+      pages: [
+        { from: "原来贾家之义", to: "乱叫起来。" },
+        { from: "原来这学中虽", to: "非止一日。" },
+      ],
+    },
+    {
+      id: "e9_4",
+      title: "金荣与香怜玉爱",
+      loc: "jiashu",
+      scene: "study",
+      show: ["maid"],
+      kind: "main",
+      needs: ["e9_3"],
+      voice: "这日代儒回家了，只留一句七言对联让学生对。贾瑞趁机作法：一个叫金荣的，对着秦钟、香怜指桑骂槐。茗烟听见，如何忍得住，冲进去对金荣吵起来。",
+      pages: [
+        { from: "可巧这日代儒", to: "妒他两个。" },
+        { from: "今见秦香二人", to: "伤脸面。”" },
+        { from: "想毕，也装作", to: "砖来要飞。" },
+      ],
+    },
+    {
+      id: "e9_5",
+      title: "闹学堂",
+      loc: "jiashu",
+      scene: "study",
+      show: ["maid", "sleeper"],
+      kind: "main",
+      needs: ["e9_4"],
+      voice: "一时砚台、笔墨、书籍乱飞，一个叫贾菌的先把砚台掷了出去，打翻一片。李贵拖着宝玉往外走，学堂里闹得翻天覆地。",
+      pages: [
+        { from: "贾兰是个省事", to: "不要性急。" },
+        { from: "太爷既有事回", to: "你调唆的。" },
+        { from: "我这里好容易", to: "下回分解。" },
+      ],
+      after: "宝玉进学第一天，学堂就被他闹翻了。我想：这个孩子身边，从来没有真的“清静”。",
+    },
+  ],
+};
