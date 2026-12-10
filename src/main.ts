@@ -14,6 +14,32 @@ const app = document.getElementById('app')!;
 let save: Save = loadSave() ?? emptySave();
 const persist = () => writeSave(save);
 
+/** 画面质量：精细（手绘滤镜）或简化（性能不足时） */
+const LITE_KEY = 'story-of-stone-lite';
+const isLite = () => { try { return localStorage.getItem(LITE_KEY) === '1'; } catch { return false; } };
+function setLite(on: boolean): void {
+  try { localStorage.setItem(LITE_KEY, on ? '1' : '0'); } catch { /* 忽略 */ }
+  G?.root.classList.toggle('lite', on);
+}
+/** 进入游戏后测一小段帧率，太卡就自动改用简化画面 */
+function probeFps(g: Game): void {
+  if (isLite() || document.visibilityState !== 'visible') return;
+  setTimeout(() => {
+    let n = 0;
+    const t0 = performance.now();
+    const f = () => {
+      n++;
+      if (G !== g) return;
+      if (performance.now() - t0 < 1500) requestAnimationFrame(f);
+      else if (document.visibilityState === 'visible' && n / ((performance.now() - t0) / 1000) < 24) {
+        setLite(true);
+        toast('画面较卡，已切换为简化画面（菜单里可改回）');
+      }
+    };
+    requestAnimationFrame(f);
+  }, 2500);
+}
+
 /* ───────────── 首页 ───────────── */
 
 function showTitle(): void {
@@ -147,7 +173,9 @@ function buildGame(ch: Chapter): void {
   (G as any).updateProg = updateProg;
   updateProg();
   G.shown = ch.events.filter((e) => isDone(save, e));
+  root.classList.toggle('lite', isLite());
   app.replaceChildren(root);
+  probeFps(G);
   const place = findPlace(save.at);
   const first = ch.events.find((e) => e.loc === save.at && !isDone(save, e)) ?? ch.events.find((e) => !isDone(save, e)) ?? ch.events[0];
   showScene(first.scene, first.show ?? [], [800, 450, 1]);
@@ -156,6 +184,25 @@ function buildGame(ch: Chapter): void {
 }
 
 /** 切换场景（交叉淡入）或只更新图层 */
+/** 手绘原图替换：若 public/art/<场景id>.webp|jpg|png 存在，就用它盖住矢量画 */
+const artCache = new Map<string, string | null>();
+function findArt(id: string): Promise<string | null> {
+  if (artCache.has(id)) return Promise.resolve(artCache.get(id)!);
+  const base = import.meta.env.BASE_URL;
+  const tryExt = (i: number): Promise<string | null> => {
+    const exts = ['webp', 'jpg', 'png'];
+    if (i >= exts.length) return Promise.resolve(null);
+    const url = `${base}art/${id}.${exts[i]}`;
+    return new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res(url);
+      im.onerror = () => res(null);
+      im.src = url;
+    }).then((u) => (u as string | null) ?? tryExt(i + 1));
+  };
+  return tryExt(0).then((u) => { artCache.set(id, u); return u; });
+}
+
 function showScene(id: string, layers: string[], cam?: [number, number, number]): void {
   const g = G!;
   if (g.sceneId !== id) {
@@ -163,6 +210,12 @@ function showScene(id: string, layers: string[], cam?: [number, number, number])
     const holder = h('div', { class: 'scene-holder in' });
     holder.innerHTML = sceneSvg(id);
     g.wrap.append(holder);
+    void findArt(id).then((url) => {
+      if (!url || !holder.isConnected) return;
+      const im = h('img', { class: 'scene-art', src: url, alt: '' });
+      holder.append(im);
+      holder.classList.add('has-art');
+    });
     if (old) {
       const oh = old.parentElement!;
       oh.classList.add('out');
@@ -403,6 +456,7 @@ function openMenu(): void {
       h('button', { class: 'btn', onclick: () => { m.close(); openChapterList(); } }, '章回目录'),
       h('button', { class: 'btn', onclick: () => { m.close(); openCodex(); } }, '图鉴'),
       h('button', { class: 'btn', onclick: () => { m.close(); openSaveDialog(); } }, '存档 / 读档'),
+      h('button', { class: 'btn', onclick: () => { setLite(!isLite()); m.close(); toast(isLite() ? '已切换为简化画面' : '已切换为精细画面'); } }, isLite() ? '画面：简化（点此改回精细）' : '画面：精细（卡顿时可改为简化）'),
       G?.ch.anchor === 'baoyu'
         ? h('button', { class: 'btn', onclick: () => { save.mode = save.mode === 'baoyu' ? 'free' : 'baoyu'; persist(); m.close(); proceed(); } }, save.mode === 'baoyu' ? '切换为离体探听' : '切换为随玉')
         : null,

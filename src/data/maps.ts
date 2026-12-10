@@ -1,4 +1,4 @@
-import type { Place, Region } from '../types.ts';
+import type { Landmark, Place, Region } from '../types.ts';
 
 /**
  * 总图：一张 1600×900 的大地图，所有地点都在上面。
@@ -8,37 +8,45 @@ import type { Place, Region } from '../types.ts';
  */
 export const WORLD = { w: 1600, h: 900 };
 
+/** 总图按“北在上”的古地图排：神京在北，长江横贯，姑苏在江南，大荒山在西，太虚幻境在云上。 */
 export const REGIONS: Region[] = [
-  { id: 'dahuang', name: '大荒山', x: 40, y: 60, w: 520, h: 360, kind: 'peak' },
-  { id: 'taixu', name: '太虚幻境', x: 1000, y: 30, w: 560, h: 330, kind: 'sky' },
-  { id: 'jing', name: '神京 · 宁荣二府', x: 160, y: 500, w: 720, h: 360, kind: 'city' },
-  { id: 'gusu', name: '姑苏', x: 980, y: 460, w: 580, h: 400, kind: 'town' },
+  { id: 'dahuang', name: '大荒山', x: 50, y: 270, w: 380, h: 330, kind: 'peak' },
+  { id: 'taixu', name: '太虚幻境', x: 1040, y: 30, w: 520, h: 240, kind: 'sky' },
+  { id: 'jing', name: '神京', x: 470, y: 250, w: 440, h: 310, kind: 'city' },
+  { id: 'gusu', name: '姑苏', x: 1000, y: 580, w: 560, h: 290, kind: 'town' },
+];
+
+/** 暂时只作点缀的名城（后文会用到） */
+export const LANDMARKS: Landmark[] = [
+  { id: 'yangzhou', name: '扬州', x: 1010, y: 520 },
+  { id: 'jinling', name: '金陵', x: 760, y: 690 },
 ];
 
 export const PLACES: Place[] = [
   // 大荒山
-  { id: 'qinggeng', name: '青埂峰', sub: '大荒山无稽崖下', x: 300, y: 270, region: 'dahuang' },
+  { id: 'qinggeng', name: '青埂峰', sub: '大荒山无稽崖下', x: 235, y: 440, region: 'dahuang', icon: 'peak' },
   // 太虚幻境与通往它的梦途
-  { id: 'mengjing', name: '梦中幻途', sub: '一僧一道行处，通向太虚幻境', x: 760, y: 190, region: 'taixu', from: 1 },
-  { id: 'taixu', name: '太虚幻境', sub: '警幻仙子所司，薄命司在其中', x: 1290, y: 200, region: 'taixu' },
+  { id: 'mengjing', name: '梦中幻途', sub: '一僧一道行处，通向太虚幻境', x: 800, y: 120, region: 'taixu', icon: 'dream', from: 1 },
+  { id: 'taixu', name: '太虚幻境', sub: '警幻仙子所司，薄命司在其中', x: 1290, y: 150, region: 'taixu', icon: 'cloud' },
   // 姑苏
-  { id: 'changmen', name: '阊门 · 仁清巷', sub: '红尘中一二等富贵风流之地', x: 1080, y: 640, region: 'gusu' },
-  { id: 'zhenfu', name: '甄家书房', sub: '乡宦甄士隐宅', x: 1220, y: 560, region: 'gusu' },
-  { id: 'hulumiao', name: '葫芦庙', sub: '贾雨村寄居之处', x: 1230, y: 710, region: 'gusu' },
-  { id: 'jie', name: '街前', sub: '', x: 1370, y: 650, region: 'gusu' },
-  { id: 'fengjia', name: '封家 · 大如州', sub: '甄士隐岳丈家', x: 1470, y: 560, region: 'gusu' },
+  { id: 'changmen', name: '阊门 · 仁清巷', sub: '红尘中一二等富贵风流之地', x: 1090, y: 700, region: 'gusu', icon: 'gate' },
+  { id: 'zhenfu', name: '甄家书房', sub: '乡宦甄士隐宅', x: 1220, y: 650, region: 'gusu', icon: 'house' },
+  { id: 'hulumiao', name: '葫芦庙', sub: '贾雨村寄居之处', x: 1230, y: 780, region: 'gusu', icon: 'temple' },
+  { id: 'jie', name: '街前', sub: '', x: 1370, y: 720, region: 'gusu', icon: 'street' },
+  { id: 'fengjia', name: '封家 · 大如州', sub: '甄士隐岳丈家', x: 1480, y: 650, region: 'gusu', icon: 'house' },
   // 神京：宁荣二府与大观园
-  { id: 'rongmen', name: '荣国府', sub: '敕造荣国府', x: 330, y: 650, region: 'jing', from: 2 },
-  { id: 'jiamu', name: '贾母院', sub: '荣国府正院', x: 330, y: 760, region: 'jing', from: 3 },
-  { id: 'ningfu', name: '宁国府', sub: '敕造宁国府', x: 700, y: 650, region: 'jing', from: 2 },
-  { id: 'huifang', name: '会芳园', sub: '宁国府的花园', x: 515, y: 770, region: 'jing', until: 15 },
+  { id: 'rongmen', name: '荣国府', sub: '敕造荣国府', x: 570, y: 400, region: 'jing', icon: 'hall', from: 2 },
+  { id: 'jiamu', name: '贾母院', sub: '荣国府正院', x: 570, y: 480, region: 'jing', icon: 'hall', from: 3 },
+  { id: 'ningfu', name: '宁国府', sub: '敕造宁国府', x: 800, y: 400, region: 'jing', icon: 'hall', from: 2 },
+  { id: 'huifang', name: '会芳园', sub: '宁国府的花园', x: 690, y: 500, region: 'jing', icon: 'garden', until: 15 },
   {
     id: 'daguanyuan',
     name: '大观园',
     sub: '',
-    x: 515,
-    y: 770,
+    x: 690,
+    y: 500,
     region: 'jing',
+    icon: 'garden',
     from: 16,
     variants: [
       { from: 16, name: '大观园（兴建中）', sub: '圈入会芳园，并荣府东北角，为元春省亲而建' },

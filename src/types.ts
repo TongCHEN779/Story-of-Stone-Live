@@ -77,6 +77,14 @@ export interface Region {
   kind: 'peak' | 'sky' | 'city' | 'town';
 }
 
+/** 地图上只作点缀、暂不可进入的名城 */
+export interface Landmark {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+}
+
 export interface PlaceVariant {
   from: number;
   name?: string;
@@ -90,6 +98,8 @@ export interface Place {
   x: number;
   y: number;
   region: string;
+  /** 地图上的图标类型 */
+  icon?: 'peak' | 'cloud' | 'gate' | 'house' | 'temple' | 'hall' | 'garden' | 'street' | 'dream';
   /** 自第几回起存在 / 至第几回止 */
   from?: number;
   until?: number;

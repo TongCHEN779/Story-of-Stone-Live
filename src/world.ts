@@ -2,6 +2,7 @@ import { h, esc } from './dom.ts';
 import type { Chapter, Save } from './types.ts';
 import { LINKS, PLACES, REGIONS, WORLD, placeAt } from './data/maps.ts';
 import { openByPlace } from './game.ts';
+import { icon, mapBase } from './mapart.ts';
 
 export interface WorldOpts {
   ch: Chapter;
@@ -17,25 +18,6 @@ export interface WorldOpts {
 }
 
 interface VB { x: number; y: number; w: number; h: number }
-
-function regionArt(kind: string, r: { x: number; y: number; w: number; h: number }): string {
-  const { x, y, w, h: hh } = r;
-  const cx = x + w / 2, cy = y + hh / 2;
-  switch (kind) {
-    case 'peak':
-      return `<path d="M${x} ${y + hh} L${x + w * 0.2} ${y + hh * 0.35} L${x + w * 0.34} ${y + hh * 0.6} L${x + w * 0.5} ${y + hh * 0.12} L${x + w * 0.7} ${y + hh * 0.62} L${x + w * 0.84} ${y + hh * 0.38} L${x + w} ${y + hh}Z" class="art-fill"/>
-        <path d="M${x + w * 0.15} ${y + hh} L${x + w * 0.4} ${y + hh * 0.5} L${x + w * 0.62} ${y + hh}Z" class="art-fill2"/>`;
-    case 'sky':
-      return [0, 1, 2, 3].map((i) => `<ellipse cx="${x + 90 + i * 130}" cy="${y + 90 + (i % 2) * 90}" rx="${90 - i * 6}" ry="${30}" class="art-fill"/>`).join('') +
-        `<ellipse cx="${cx}" cy="${cy + 60}" rx="${w * 0.4}" ry="40" class="art-fill2"/>`;
-    case 'city':
-      return `<rect x="${x + 50}" y="${y + 40}" width="${w * 0.36}" height="${hh * 0.62}" rx="6" class="art-fill"/><rect x="${x + w * 0.5}" y="${y + 40}" width="${w * 0.36}" height="${hh * 0.62}" rx="6" class="art-fill"/>
-        <rect x="${x + w * 0.28}" y="${y + hh * 0.66}" width="${w * 0.4}" height="${hh * 0.3}" rx="30" class="art-fill2"/>`;
-    default:
-      return `<path d="M${x} ${y + hh * 0.5} q60 -26 120 0 t120 0 t120 0 t120 0 t100 0 V${y + hh} H${x}Z" class="art-fill2"/>` +
-        [0, 1, 2, 3].map((i) => `<rect x="${x + 40 + i * 120}" y="${y + 70 + (i % 2) * 50}" width="70" height="46" class="art-fill"/>`).join('');
-  }
-}
 
 /** 打开总图：全屏浮层，可滚轮缩放、拖动；去新地点时自动推近到目的地 */
 export function openWorld(o: WorldOpts): () => void {
@@ -70,7 +52,6 @@ export function openWorld(o: WorldOpts): () => void {
   const byId = new Map(views.map((v) => [v.place.id, v]));
   const regionLit = (rid: string) => views.some((v) => v.place.region === rid && (save.visited[v.place.id] || v.place.id === o.current));
 
-  const regions = REGIONS.map((r) => `<g class="region ${regionLit(r.id) ? 'lit' : ''} ${r.kind}">${regionArt(r.kind, r)}<text class="region-name" x="${r.x + r.w / 2}" y="${r.y + r.h + 26}" text-anchor="middle">${esc(r.name)}</text></g>`).join('');
   const links = LINKS.filter(([a, b]) => byId.has(a) && byId.has(b)).map(([a, b]) => {
     const A = byId.get(a)!.place, B = byId.get(b)!.place;
     const lit = save.visited[a] && save.visited[b];
@@ -86,14 +67,12 @@ export function openWorld(o: WorldOpts): () => void {
     return `<g class="${cls}" data-id="${p.id}" tabindex="0">
       ${isDest ? `<circle class="wring" cx="${p.x}" cy="${p.y}" r="26"/>` : ''}
       ${isHere ? `<circle class="wring here" cx="${p.x}" cy="${p.y}" r="24"/>` : ''}
-      <circle class="wdot" cx="${p.x}" cy="${p.y}" r="14"/>
-      <text class="wlabel" x="${p.x}" y="${p.y + 40}" text-anchor="middle">${esc(v.name)}</text>
+      <circle class="wdot" cx="${p.x}" cy="${p.y}" r="26"/>${icon(p.icon, p.x, p.y)}
+      <text class="wlabel" x="${p.x}" y="${p.y + 48}" text-anchor="middle">${esc(v.name)}</text>
     </g>`;
   }).join('');
 
-  const svg = `<svg class="world-svg" xmlns="http://www.w3.org/2000/svg"><rect x="-400" y="-400" width="2400" height="1700" class="world-bg"/>
-    <g class="wgrid">${Array.from({ length: 17 }, (_, i) => `<line x1="${i * 100}" y1="0" x2="${i * 100}" y2="900"/>`).join('')}${Array.from({ length: 10 }, (_, i) => `<line x1="0" y1="${i * 100}" x2="1600" y2="${i * 100}"/>`).join('')}</g>
-    ${regions}${links}${nodes}</svg>`;
+  const svg = `<svg class="world-svg" xmlns="http://www.w3.org/2000/svg">${mapBase(regionLit)}${links}${nodes}</svg>`;
   stage.innerHTML = svg;
   const svgEl = stage.querySelector('svg')!;
   const setVB = (b: VB) => { vb = b; svgEl.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`); };
