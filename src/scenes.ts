@@ -147,16 +147,152 @@ const defs = (u: number) => `<defs>
 const sky = (u: number, a: string, b: string, c?: string) =>
   `<defs><linearGradient id="sk${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/>${c ? `<stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${c}"/>` : `<stop offset="1" stop-color="${b}"/>`}</linearGradient></defs><rect width="1600" height="900" fill="url(#sk${u})"/>`;
 
-/* ───────────── 场景 ─────────────
- * 已有手绘/AI 图的场景（见 ART_SCENES）不再画矢量，只留一块墨底，图加载后由 main.ts 盖上。 */
+/* ───────────── 各场景 ───────────── */
 
-export const ART_SCENES = ['nuwa', 'peak', 'town', 'study', 'dream', 'temple', 'farm'];
-
-function inkBase(u: number): string {
-  return sky(u, '#2a2620', '#4a4034') + L('*', '');
+function crack(pts: [number, number][], hw: number): string {
+  const left = pts.map(([x, y], i) => `${x - hw * (1 - i * 0.12)},${y}`);
+  const right = [...pts].reverse().map(([x, y], i) => `${x + hw * (0.3 + i * 0.12)},${y}`);
+  return `M${left.join(' L')} L${right.join(' L')}Z`;
 }
 
-const spoke = (x: number, y: number, w: number, h: number) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+function nuwa(u: number): string {
+  const stoneColors = ['#c8503e', '#e0a23c', '#5b9a78', '#4f7fb8', '#e8e4d8'];
+  const skyStones = [0, 1, 2, 3, 4, 0, 1, 2]
+    .map((c, i) => {
+      const t = i / 7;
+      const x = 400 + t * 400 + Math.sin(t * 3) * 30;
+      const y = 650 - t * 480 - Math.sin(t * 3.14) * 90;
+      return `<g class="rise" style="animation-delay:${i * 0.25}s"><ellipse cx="${x}" cy="${y}" rx="24" ry="18" fill="${stoneColors[c]}" filter="url(#gl${u})"/></g>`;
+    })
+    .join('');
+  const pile = Array.from({ length: 12 }, (_, i) => `<ellipse cx="${250 + (i % 6) * 44 + (i > 5 ? 22 : 0)}" cy="${790 - Math.floor(i / 6) * 32}" rx="25" ry="18" fill="${stoneColors[i % 5]}"/>`).join('');
+  const rift = crack([[790, -10], [735, 90], [805, 160], [745, 250], [835, 320], [780, 400]], 24);
+  return (
+    defs(u) +
+    `<defs><radialGradient id="rf${u}"><stop offset="0" stop-color="#fff6d6"/><stop offset=".55" stop-color="#f4b860"/><stop offset="1" stop-color="#c8503e"/></radialGradient>
+     <radialGradient id="pt${u}"><stop offset="0" stop-color="#2f2746" stop-opacity="1"/><stop offset=".78" stop-color="#2f2746" stop-opacity="1"/><stop offset="1" stop-color="#2f2746" stop-opacity="0"/></radialGradient></defs>` +
+    sky(u, '#141a38', '#4a2f4c', '#c2603f') +
+    L('*', `${stars(70, 7, 380)}${ridge(640, 120, 11, '#2a2438', 130, 0.9)}${ridge(700, 90, 23, '#1d1a28', 100)}
+      <path d="M1000 900 L1120 700 Q1150 668 1190 664 L1280 664 Q1320 668 1350 710 L1480 900Z" fill="#14121c"/>
+      <rect y="800" width="1600" height="100" fill="#0f0d14"/>`) +
+    L('rift', `<path d="${rift}" fill="url(#rf${u})" filter="url(#gl${u})" class="pulse"/><path d="${rift}" fill="none" stroke="#fff2c8" stroke-width="2" opacity=".8"/>`) +
+    L('fire', `<g transform="translate(400 790)"><path d="M-80 -70 Q-90 0 -60 0 L60 0 Q90 0 80 -70Z" fill="#2c2420"/><ellipse cy="-70" rx="86" ry="20" fill="#1a1512"/><rect x="-60" y="0" width="16" height="30" fill="#2c2420"/><rect x="44" y="0" width="16" height="30" fill="#2c2420"/></g>${flame(400, 728, 1.3)}${flame(352, 736, 0.8)}${flame(450, 738, 0.9)}<circle cx="400" cy="690" r="200" fill="url(#hz${u})" class="pulse"/>`) +
+    L('nuwa', `<g class="sway">${figure(720, 800, 1.3, '#c9593c', { hair: 'long', arms: 'up', halo: true })}</g><path d="M660 560 Q580 520 520 570 M780 560 Q860 520 920 570" stroke="#ffd98a" stroke-width="4" fill="none" opacity=".7"/>${stone(720, 440, 0.4, '#e0a23c')}<circle cx="720" cy="400" r="70" fill="url(#hz${u})" class="pulse"/>`) +
+    L('stones', pile) +
+    L('sky_stones', skyStones) +
+    L('patched', `<ellipse cx="790" cy="200" rx="330" ry="240" fill="url(#pt${u})"/>${['#c8503e', '#4f7fb8', '#e0a23c', '#5b9a78', '#e8e4d8']
+      .map((c, i) => {
+        const [x, y, r] = [[720, 150, 130], [860, 150, 130], [790, 250, 140], [680, 240, 100], [900, 245, 100]][i];
+        return `<radialGradient id="bc${u}${i}"><stop offset="0" stop-color="${c}" stop-opacity=".8"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${r}" fill="url(#bc${u}${i})" class="pulse"/>`;
+      })
+      .join('')}`) +
+    L('lone', `<circle cx="1235" cy="630" r="120" fill="url(#hz${u})" class="pulse"/>${stone(1235, 668, 0.9, '#8a8174')}`)
+  );
+}
+
+function peak(u: number): string {
+  return (
+    defs(u) +
+    sky(u, '#c9d6d2', '#efe6cd') +
+    L('*', `<circle cx="1180" cy="230" r="90" fill="#fff3cf" opacity=".7"/>${cloud(300, 170, 1.2, '#fff', 0.7)}${cloud(1300, 320, 0.9, '#fff', 0.6)}
+      ${ridge(520, 140, 5, '#9fb5b0', 140, 0.6)}${ridge(600, 120, 9, '#7c9a94', 120, 0.8)}
+      <rect y="560" width="1600" height="80" fill="#fff" opacity=".25"/>${ridge(700, 100, 17, '#4f6e62', 100)}
+      ${pine(160, 800, 1.5)}${pine(1480, 780, 1.2)}
+      <path d="M520 900 Q760 720 1000 640 Q1100 610 1200 560" stroke="#d9c9a0" stroke-width="60" fill="none" opacity=".6" stroke-linecap="round"/>`) +
+    L('inscr', `<g transform="translate(560 700)"><path d="M-120 0 L-100 -300 Q-60 -360 0 -350 Q70 -350 110 -290 L130 0Z" fill="#5b5348"/>${Array.from({ length: 6 }, (_, i) => `<line x1="${-70 + i * 30}" y1="-290" x2="${-70 + i * 30}" y2="-30" stroke="#f0d890" stroke-width="5" stroke-dasharray="9 7" opacity=".85"/>`).join('')}</g>`) +
+    L('kong', figure(1010, 760, 1.15, '#2f3a4e', { hair: 'knot', staff: true })) +
+    L('monks', `<g class="walk">${figure(1010, 730, 1, '#8c8478', { hair: 'bald', arms: 'hold' })}${figure(1130, 722, 1, '#3f5f8a', { hair: 'knot', staff: true })}</g>`) +
+    L('stone', `<g><ellipse cx="800" cy="1000" rx="520" ry="230" fill="#4a443c"/><path d="M360 880 Q520 800 800 790 Q1080 800 1240 880" stroke="#fff" stroke-opacity=".18" stroke-width="10" fill="none" stroke-linecap="round"/></g>`) +
+    L('glow', `<circle cx="800" cy="640" r="320" fill="url(#hz${u})" class="pulse"/>${jade(800, 640, 1.4)}${Array.from({ length: 10 }, (_, i) => `<circle class="spark" style="animation-delay:${i * 0.3}s" cx="${600 + i * 40}" cy="${700 - (i % 3) * 60}" r="4" fill="#fff6c8"/>`).join('')}`)
+  );
+}
+
+function town(u: number): string {
+  const rowL = [160, 380, 600].map((x, i) => house(x, 640, 1 + (i % 2) * 0.12, i % 2 ? '#f3ecdb' : '#e8e0cc')).join('');
+  const rowR = [1010, 1230, 1450].map((x, i) => house(x, 640, 1.05 - (i % 2) * 0.1, i % 2 ? '#f3ecdb' : '#e8e0cc')).join('');
+  return (
+    defs(u) +
+    sky(u, '#bcd3dc', '#f3ead3') +
+    L('*', `${cloud(420, 150, 1.1, '#fff', 0.8)}${cloud(1200, 230, 0.9, '#fff', 0.7)}${ridge(470, 80, 31, '#b7c7c4', 140, 0.5)}
+      ${rowL}${rowR}
+      <g transform="translate(800 640)"><path d="M-170 0 Q0 -150 170 0Z" fill="#a9a396"/><path d="M-170 0 Q0 -150 170 0" stroke="#6f695d" stroke-width="8" fill="none"/><rect x="-200" y="-4" width="400" height="12" fill="#8b8574"/></g>
+      <rect y="660" width="1600" height="70" fill="#cdbf9f"/><rect y="730" width="1600" height="170" fill="#7fa6a6"/>
+      ${[0, 1, 2, 3, 4].map((i) => `<path d="M${i * 340 - 80} ${780 + (i % 2) * 40} q60 -14 120 0 t120 0" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none" class="drift"/>`).join('')}
+      <g class="sway"><path d="M60 700 Q40 480 100 400 M60 700 Q130 520 190 470 M60 700 Q-10 540 -40 480" stroke="#4d6a46" stroke-width="10" fill="none"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${40 + i * 20} ${420 + (i % 3) * 20} Q${30 + i * 20} 560 ${24 + i * 20} 620" stroke="#7aa56c" stroke-width="4" fill="none"/>`).join('')}</g>`) +
+    L('baby', `${figure(560, 720, 1.05, '#4d6b8a', { hair: 'cap', arms: 'hold' })}<ellipse cx="560" cy="612" rx="18" ry="22" fill="#f6dcdc"/><circle cx="560" cy="596" r="12" fill="#ead3b3"/>${figure(450, 722, 0.95, '#b8605a', { hair: 'long' })}`) +
+    L('monks', `<g class="walk">${figure(960, 724, 1.1, '#8c8478', { hair: 'bald' })}${figure(1070, 720, 1.1, '#5a6f8a', { hair: 'knot', staff: true })}</g>`) +
+    L('taoist', `<rect width="1600" height="900" fill="#ffb066" opacity=".16"/>${figure(1000, 722, 1.15, '#7c6a4a', { hair: 'knot', staff: true })}`) +
+    L('lamps', `<rect width="1600" height="900" fill="#101a38" opacity=".55"/>${stars(30, 3, 200)}<path d="M0 140 Q400 220 800 140 T1600 140" stroke="#4a362a" stroke-width="3" fill="none"/>${Array.from({ length: 12 }, (_, i) => lantern(70 + i * 130, 150 + Math.sin(i * 0.6) * 40 + 30, 1.1)).join('')}`)
+  );
+}
+
+function study(u: number): string {
+  return (
+    defs(u) +
+    `<rect width="1600" height="900" fill="#e4d3ae"/>` +
+    L('*', `<rect y="680" width="1600" height="220" fill="#a98558"/>${Array.from({ length: 10 }, (_, i) => `<line x1="${i * 180}" y1="680" x2="${i * 240 - 300}" y2="900" stroke="#8a6a42" stroke-width="3"/>`).join('')}
+      <g transform="translate(540 150)"><rect width="460" height="470" fill="#5b3f2b"/><rect x="18" y="18" width="424" height="434" fill="#bfe0d6"/>
+        <rect x="18" y="300" width="424" height="152" fill="#7fae6e"/>${Array.from({ length: 12 }, (_, i) => `<circle cx="${50 + i * 34}" cy="${330 + (i % 3) * 30}" r="${9 + (i % 2) * 4}" fill="${['#e56a8c', '#f3c34a', '#fff'][i % 3]}"/>`).join('')}
+        <ellipse cx="110" cy="120" rx="70" ry="26" fill="#fff" opacity=".8"/>
+        <line x1="230" y1="18" x2="230" y2="452" stroke="#5b3f2b" stroke-width="10"/><line x1="18" y1="235" x2="442" y2="235" stroke="#5b3f2b" stroke-width="10"/></g>
+      <g transform="translate(180 170)"><rect width="260" height="400" fill="#f3ead0" stroke="#5b3f2b" stroke-width="10"/><path d="M60 360 Q120 250 130 100 M130 360 Q130 250 170 120" stroke="#3f5f46" stroke-width="8" fill="none"/>${Array.from({ length: 8 }, (_, i) => `<path d="M${120 + (i % 2) * 40} ${110 + i * 30} l${i % 2 ? 36 : -36} -14" stroke="#4d6a46" stroke-width="6"/>`).join('')}</g>
+      <g transform="translate(1100 560)"><rect width="440" height="26" fill="#6b4a2f"/><rect x="20" y="26" width="26" height="170" fill="#6b4a2f"/><rect x="394" y="26" width="26" height="170" fill="#6b4a2f"/>
+        <rect x="40" y="-44" width="120" height="44" fill="#4a5f7a"/><rect x="46" y="-74" width="110" height="30" fill="#a4302a"/><rect x="300" y="-30" width="100" height="30" fill="#e8dcc0"/></g>
+      <g transform="translate(1480 540)"><path d="M0 0 L0 -30 Q-14 -50 0 -70 Q14 -90 0 -120" stroke="#8c8478" stroke-width="3" fill="none" class="drift"/><rect x="-14" y="-4" width="28" height="30" fill="#7a5a3a"/></g>`) +
+    L('sleeper', `<g transform="translate(1180 560)">${figure(0, 40, 1.05, '#6f8aa8', { hair: 'cap' }).replace('scale(1.05 1.05)', 'scale(1.05 1.05) rotate(70 0 -100)')}</g><text x="1260" y="420" font-size="44" fill="#8c8478" opacity=".7" class="drift" font-family="serif">z z z</text>`) +
+    L('thunder', `<rect width="1600" height="900" fill="#fff" class="flash"/><path d="M820 0 L760 240 L840 250 L740 520" stroke="#fff6c8" stroke-width="12" fill="none" filter="url(#gl${u})" class="flash"/>`) +
+    L('yucun', figure(380, 780, 1.2, '#7a7a68', { hair: 'knot' })) +
+    L('maid', `<g transform="translate(640 150)">${figure(150, 440, 0.9, '#d98a8a', { hair: 'long', arms: 'hold' })}<circle cx="104" cy="326" r="10" fill="#e56a8c"/></g>`)
+  );
+}
+
+function dream(u: number): string {
+  return (
+    defs(u) +
+    sky(u, '#6a6fa6', '#c9b3d6', '#f6dfe0') +
+    L('*', `${stars(40, 5, 300)}${cloud(300, 220, 1.6, '#fff', 0.5)}${cloud(1250, 160, 1.4, '#fff', 0.5)}${cloud(900, 330, 1.1, '#fff', 0.45)}
+      ${ridge(560, 60, 41, '#b6a8d0', 160, 0.6)}${cloud(480, 600, 2, '#fff', 0.7)}${cloud(1150, 640, 2.2, '#fff', 0.7)}
+      <path d="M560 900 Q780 640 800 540 Q820 640 1040 900Z" fill="#f3e6cf" opacity=".85"/>
+      ${cloud(800, 840, 2.6, '#fff', 0.55)}${cloud(300, 860, 2.2, '#fff', 0.6)}${cloud(1350, 850, 2.4, '#fff', 0.6)}`) +
+    L('pailou', `<g class="pulse2">${pailou(800, 560, 1.9)}</g>`) +
+    L('monks', `<g class="walk" opacity=".95">${figure(770, 660, 0.7, '#8c8478', { hair: 'bald' })}${figure(850, 656, 0.7, '#3f5f8a', { hair: 'knot', staff: true })}</g>`) +
+    L('glow', `<circle cx="800" cy="500" r="260" fill="url(#hz${u})" class="pulse"/>${jade(800, 500, 1.1)}`)
+  );
+}
+
+function temple(u: number): string {
+  return (
+    defs(u) +
+    sky(u, '#2a2f55', '#a5527a', '#f0a15f') +
+    L('*', `${stars(40, 9, 260)}${ridge(560, 90, 51, '#4d3a5e', 150, 0.8)}${ridge(680, 70, 61, '#2d2538', 110)}
+      <g transform="translate(800 700)"><rect x="-260" y="-190" width="520" height="190" fill="#8a3a32"/><rect x="-60" y="-130" width="120" height="130" fill="#2c1f1a"/>
+        <path d="M-330 -180 Q-280 -190 -240 -260 L240 -260 Q280 -190 330 -180 L300 -160 Q250 -176 220 -216 L-220 -216 Q-250 -176 -300 -160Z" fill="#2d2d33"/>
+        <path d="M-150 -260 Q-100 -270 -80 -320 L80 -320 Q100 -270 150 -260Z" fill="#2d2d33"/>
+        <g transform="translate(0 -320)"><circle cy="-10" r="22" fill="#d9a441"/><circle cy="-46" r="15" fill="#d9a441"/><rect x="-4" y="-66" width="8" height="12" fill="#d9a441"/></g></g>
+      <path d="M0 700 L1600 700 L1600 900 L0 900Z" fill="#2d2538"/><rect x="0" y="690" width="1600" height="14" fill="#cdbf9f" opacity=".35"/>${pine(210, 800, 1.3, '#2a3b34')}${pine(1420, 790, 1.2, '#2a3b34')}`) +
+    L('moon', `<rect width="1600" height="560" fill="#101a38" opacity=".5"/>${stars(60, 21, 300)}${moon(1180, 180, 80)}`) +
+    L('scholar', figure(480, 800, 1.2, '#7a7a68', { hair: 'knot' })) +
+    L('fire', `<rect width="1600" height="900" fill="#e8582a" opacity=".22" class="pulse"/>${[600, 700, 800, 900, 1000].map((x, i) => flame(x, 560 + (i % 2) * 20, 1.6 + (i % 3) * 0.4)).join('')}${[-60, 40, 150].map((d, i) => `<path class="smoke" style="animation-delay:${i * 0.7}s" d="M${800 + d} 420 Q${760 + d} 300 ${820 + d} 180 Q${880 + d} 60 ${820 + d} -40" stroke="#2c2430" stroke-width="70" opacity=".5" fill="none" stroke-linecap="round"/>`).join('')}`)
+  );
+}
+
+function farm(u: number): string {
+  return (
+    defs(u) +
+    sky(u, '#b4b0a2', '#e3dcc6') +
+    L('*', `${cloud(400, 160, 1.4, '#e8e4d8', 0.7)}${cloud(1200, 220, 1.2, '#e8e4d8', 0.6)}${ridge(560, 70, 71, '#a29c8c', 150, 0.6)}
+      <rect y="640" width="1600" height="260" fill="#b09a6e"/>${Array.from({ length: 8 }, (_, i) => `<path d="M0 ${690 + i * 28} Q400 ${680 + i * 28} 800 ${694 + i * 28} T1600 ${690 + i * 28}" stroke="#8d7a52" stroke-width="3" fill="none"/>`).join('')}
+      <g transform="translate(420 680)"><rect x="-130" y="-100" width="260" height="100" fill="#cdb98e"/><path d="M-170 -96 Q-130 -150 0 -190 Q130 -150 170 -96 Q120 -110 0 -118 Q-120 -110 -170 -96Z" fill="#8a7040"/><rect x="-30" y="-70" width="60" height="70" fill="#4a362a"/></g>
+      <g transform="translate(1250 700)"><path d="M0 0 Q-10 -120 4 -240 M4 -150 L-70 -230 M2 -190 L80 -270 M3 -100 L66 -150" stroke="#4a3b2e" stroke-width="12" fill="none" stroke-linecap="round"/></g>
+      <path d="M700 760 L1000 760" stroke="#7a6844" stroke-width="10"/>${Array.from({ length: 6 }, (_, i) => `<line x1="${700 + i * 60}" y1="720" x2="${700 + i * 60}" y2="770" stroke="#6b5a3a" stroke-width="7"/>`).join('')}`) +
+    L('official', `<g class="walk"><g transform="translate(1000 760)"><rect x="-70" y="-190" width="140" height="150" fill="#b02f27"/><path d="M-90 -190 L0 -250 L90 -190Z" fill="#2d2d33"/><rect x="-50" y="-160" width="100" height="90" fill="#2c1f1a" opacity=".8"/><line x1="-120" y1="-30" x2="120" y2="-30" stroke="#6b4a2f" stroke-width="8"/></g>${figure(870, 780, 0.9, '#3f3a36', { hair: 'cap', staff: true })}${figure(1130, 780, 0.9, '#3f3a36', { hair: 'cap', staff: true })}${figure(760, 790, 0.9, '#3f3a36', { hair: 'cap', staff: true })}</g>`)
+  );
+}
+
+
+
+/** 有 AI/手绘图时用图盖住矢量画的场景 id（留空 = 全部用代码画的剪影）；图文件在 public/art/ */
+export const ART_SCENES: string[] = [];
 
 /** 石狮子（门前） */
 function lion(x: number, y: number, s: number, flip = false): string {
@@ -275,6 +411,7 @@ function mansion(u: number): string {
     L('garden', `<g opacity=".9">${[300, 560, 820, 1060, 1340].map((x, i) => `<g transform="translate(${x} 580)"><path d="M0 0 Q-4 -50 0 -90" stroke="#4a3526" stroke-width="10" fill="none"/><ellipse cy="-110" rx="${60 + (i % 3) * 12}" ry="40" fill="#5f8a62"/></g>`).join('')}</g>`) +
     L('ning', `<rect x="170" y="420" width="500" height="300" fill="#ffe9b0" opacity=".18" class="pulse"/>${figure(420, 760, 0.9, '#6b6b60', { hair: 'knot', staff: true })}`) +
     L('rong', `<rect x="930" y="420" width="500" height="300" fill="#ffe9b0" opacity=".18" class="pulse"/>${figure(1180, 760, 0.9, '#8a3f4a', { hair: 'cap' })}`) +
+    L('sedan', `<g transform="translate(800 800)"><rect x="-60" y="-150" width="120" height="110" fill="#3e6a52"/><path d="M-76 -150 L0 -200 L76 -150Z" fill="#2d4a3a"/><rect x="-34" y="-124" width="68" height="62" fill="#1f1a18" opacity=".7"/><line x1="-130" y1="-30" x2="130" y2="-30" stroke="#6b4a2f" stroke-width="8"/>${figure(-130, 4, 0.8, '#2a2a30', { hair: 'cap' })}${figure(130, 4, 0.8, '#2a2a30', { hair: 'cap', flip: true })}</g>`) +
     L('jade', `<rect width="1600" height="900" fill="#2a2620" opacity=".45"/><circle cx="800" cy="440" r="220" fill="url(#hz${u})" class="pulse"/>${jade(800, 440, 1.6)}<g transform="translate(800 640)"><path d="M-140 0 Q-120 -70 0 -80 Q120 -70 140 0Z" fill="#c9593c"/><path d="M-90 -40 q90 -26 180 0" stroke="#e8b04a" stroke-width="4" fill="none"/></g>`, ) +
     L('zhuazhou', `<rect width="1600" height="900" fill="#2a2620" opacity=".45"/><g transform="translate(800 700)"><ellipse rx="420" ry="62" fill="#a4302a"/><ellipse rx="400" ry="52" fill="#c9593c"/>
       ${[[-300, '#6f9bb0'], [-200, '#d9b44a'], [-100, '#e8dcc0'], [100, '#e87c9a'], [200, '#c8503e'], [300, '#6f9a66']].map(([x, c]) => `<rect x="${(x as number) - 24}" y="-34" width="48" height="26" fill="${c}"/>`).join('')}
@@ -282,11 +419,132 @@ function mansion(u: number): string {
   );
 }
 
-const SCENES: Record<string, (u: number) => string> = { ...Object.fromEntries(ART_SCENES.map((id) => [id, inkBase])), yamen, lin, zhitong, inn, mansion };
+
+/* ───────────── 第 3–5 回的场景 ───────────── */
+
+function ship(u: number): string {
+  const boat = (x: number, y: number, sc: number, flip = false) => `<g transform="translate(${x} ${y}) scale(${flip ? -sc : sc} ${sc})"><g class="bob"><path d="M-150 0 Q-130 34 -70 36 L80 36 Q140 34 160 -8 Q90 8 0 8 Q-80 8 -150 0Z" fill="#3b2c22"/><path d="M-70 4 Q-70 -66 0 -70 Q70 -66 70 4Z" fill="#4a3a2e"/><line x1="170" y1="-90" x2="120" y2="34" stroke="#6b4a2f" stroke-width="5"/></g></g>`;
+  return (
+    defs(u) +
+    sky(u, '#c9d2d8', '#f0e2c4', '#e9b98a') +
+    L('*', `${ridge(520, 80, 111, '#a9b5b0', 150, 0.6)}${ridge(590, 60, 112, '#8aa098', 120, 0.8)}${cloud(300, 160, 1.2, '#fff', 0.8)}<circle cx="1180" cy="400" r="90" fill="#f4c9a0" opacity=".7"/>
+      <rect y="600" width="1600" height="300" fill="#7fa6a6"/>${Array.from({ length: 10 }, (_, i) => `<path d="M${i * 180 - 40} ${650 + (i % 3) * 70} q40 -12 80 0 t80 0" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none" class="drift"/>`).join('')}
+      <rect y="800" width="1600" height="100" fill="#b8a880"/>${pine(130, 820, 1.1, '#3a5a4a')}`) +
+    L('boat', boat(760, 700, 1.15) + figure(730, 690, 0.7, '#e9b5bc', { hair: 'long', arms: 'hold' }) + figure(810, 690, 0.7, '#8a6f6f', { hair: 'cap' })) +
+    L('yucun', boat(1130, 740, 0.95, true) + figure(1140, 730, 0.6, '#76806a', { hair: 'cap' })) +
+    L('farewell', figure(290, 880, 1.2, '#4a4a60', { hair: 'cap', arms: 'up' }))
+  );
+}
+
+function hall(u: number): string {
+  return (
+    defs(u) +
+    `<rect width="1600" height="900" fill="#d9bf92"/>` +
+    L('*', `<rect y="0" width="1600" height="140" fill="#9a5a3a"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${i * 140}" y="0" width="12" height="140" fill="#7a4228"/>`).join('')}
+      <rect y="720" width="1600" height="180" fill="#8a6a4a"/>${Array.from({ length: 10 }, (_, i) => `<rect x="${i * 170}" y="720" width="166" height="180" fill="${i % 2 ? '#80623f' : '#8f704d'}"/>`).join('')}
+      <g transform="translate(800 720)"><rect x="-420" y="-520" width="840" height="520" fill="#e8d6a6"/>${[-300, -100, 100, 300].map((x) => `<rect x="${x - 90}" y="-470" width="180" height="440" fill="#dcc690" stroke="#8a5a3a" stroke-width="6"/>`).join('')}
+        <path d="M-260 -300 Q-200 -380 -140 -320 Q-80 -420 0 -330 Q80 -430 140 -320 Q200 -380 260 -300" stroke="#6f8c86" stroke-width="10" fill="none" opacity=".6"/></g>
+      <g transform="translate(800 740)"><rect x="-180" y="-70" width="360" height="70" fill="#7a3a2a"/><rect x="-200" y="-90" width="400" height="26" fill="#a4523a"/><rect x="-190" y="-150" width="380" height="64" fill="#b8654a"/></g>
+      <g transform="translate(260 740)"><rect x="-60" y="-210" width="120" height="210" fill="#6b3d22"/><rect x="-46" y="-190" width="92" height="40" fill="#e8d6a6"/><rect x="-46" y="-120" width="92" height="30" fill="#e8d6a6"/></g>
+      ${lantern(430, 140, 1.3)}${lantern(1170, 140, 1.3)}
+      <g transform="translate(1400 160)"><line y1="-30" y2="40" stroke="#4a362a"/><ellipse cy="86" rx="40" ry="26" fill="none" stroke="#6b4a2f" stroke-width="4"/><path d="M-30 80 q30 -30 60 0" fill="#6f9a66"/></g>`) +
+    L('jiamu', figure(800, 740, 1.3, '#7a2a3a', { hair: 'knot', arms: 'hold' }) + `<path d="M770 530 q30 -26 60 0" stroke="#e8e4d8" stroke-width="10" fill="none"/>`) +
+    L('sisters', figure(560, 800, 0.95, '#e9b5bc', { hair: 'long', arms: 'hold' }) + figure(470, 800, 0.9, '#a8c4d8', { hair: 'long', arms: 'hold' }) + figure(380, 800, 0.8, '#b8d8a8', { hair: 'long', arms: 'hold' })) +
+    L('xifeng', figure(1050, 800, 1.1, '#c8383a', { hair: 'long', arms: 'hold' }) + `<g transform="translate(1050 560)"><circle cx="-14" cy="-24" r="6" fill="#d9b44a"/><circle cx="14" cy="-24" r="6" fill="#d9b44a"/></g>`) +
+    L('baoyu', figure(1230, 800, 1.1, '#c8383a', { hair: 'cap', arms: 'hold' }) + `<circle cx="1230" cy="640" r="12" fill="#d9b44a"/>`) +
+    L('jade', `<circle cx="1230" cy="640" r="90" fill="url(#hz${u})" class="pulse"/>${jade(1230, 640, 0.9)}`, ) +
+    L('dinner', `<g transform="translate(800 790)"><ellipse rx="380" ry="46" fill="#7a3a2a"/><ellipse rx="360" ry="38" fill="#a4523a"/>${[-240, -120, 0, 120, 240].map((x) => `<ellipse cx="${x}" cy="-4" rx="34" ry="12" fill="#e8dcc0"/>`).join('')}</g>`) +
+    L('bed', `<rect width="1600" height="900" fill="#1a1a2a" opacity=".5"/><g transform="translate(800 740)"><rect x="-300" y="-360" width="600" height="360" fill="#6f9a8a" opacity=".7"/>${Array.from({ length: 12 }, (_, i) => `<line x1="${-300 + i * 55}" y1="-360" x2="${-300 + i * 55}" y2="0" stroke="#9ac0b0" stroke-width="3"/>`).join('')}<rect x="-240" y="-90" width="480" height="90" fill="#b87868"/></g>${lantern(560, 230, 1.0)}`, ) +
+    L('night', `<rect width="1600" height="900" fill="#14183a" opacity=".55"/><circle cx="800" cy="500" r="260" fill="url(#hz${u})" class="pulse"/>`)
+  );
+}
+
+function rongxi(u: number): string {
+  return (
+    defs(u) +
+    `<rect width="1600" height="900" fill="#3a2a22"/>` +
+    L('*', `<rect y="760" width="1600" height="140" fill="#2a1e18"/>${Array.from({ length: 10 }, (_, i) => `<rect x="${i * 170}" y="760" width="166" height="140" fill="${i % 2 ? '#2a1e18' : '#33261e'}"/>`).join('')}
+      ${[200, 520, 1080, 1400].map((x) => `<rect x="${x - 26}" y="60" width="52" height="700" fill="#8a2a22"/><rect x="${x - 36}" y="720" width="72" height="40" fill="#d4cdbc"/>`).join('')}
+      <rect x="360" y="90" width="880" height="70" fill="#6a1f1a"/>
+      <g transform="translate(800 230)"><rect x="-250" y="-70" width="500" height="150" fill="#1f1a16" stroke="#d9b44a" stroke-width="8"/><text x="0" y="28" text-anchor="middle" font-size="96" font-family="serif" fill="#e8c862" letter-spacing="18">荣禧堂</text><path d="M-250 -70 q40 -30 80 0 M170 -70 q40 -30 80 0" stroke="#d9b44a" stroke-width="6" fill="none"/></g>
+      <g transform="translate(800 520)"><rect x="-230" y="-40" width="460" height="40" fill="#4a2a1e"/><rect x="-250" y="-60" width="500" height="26" fill="#5b3220"/><path d="M-60 -60 q0 -80 60 -80 q60 0 60 80Z" fill="#6a8a66"/>
+        <path d="M-120 -60 h40 v-40 h-40Z M80 -60 h40 v-50 h-40Z" fill="#b8a050"/></g>
+      <g transform="translate(800 400)" opacity=".85"><rect x="-120" y="-120" width="240" height="240" fill="#2a1e18"/><path d="M-90 80 Q-30 -60 0 -20 Q40 -100 90 80Z" fill="#3a2a22" stroke="#d9b44a" stroke-width="3"/></g>
+      <text x="380" y="520" font-size="30" font-family="serif" fill="#d9b44a" writing-mode="vertical-rl" letter-spacing="6">座上珠玑昭日月</text><text x="1220" y="520" font-size="30" font-family="serif" fill="#d9b44a" writing-mode="vertical-rl" letter-spacing="6">堂前黼黻焕烟霞</text>
+      ${Array.from({ length: 8 }, (_, i) => `<rect x="${280 + (i % 4) * 280}" y="${600 + Math.floor(i / 4) * 80}" width="70" height="50" fill="#5b3220"/>`).join('')}`) +
+    L('wang', figure(1060, 790, 1.15, '#4a5a7a', { hair: 'long', arms: 'hold' })) +
+    L('lin', figure(560, 800, 0.85, '#e9b5bc', { hair: 'long', arms: 'hold' }))
+  );
+}
+
+function garden(u: number): string {
+  const plum = (x: number, y: number, s: number) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 Q-20 -90 10 -170 M0 -80 Q-80 -110 -120 -190 M6 -120 Q70 -150 120 -230" stroke="#4a3526" stroke-width="12" fill="none" stroke-linecap="round"/>${Array.from({ length: 30 }, (_, i) => { const a = i * 2.4; return `<circle cx="${(Math.cos(a) * (40 + (i % 5) * 20)).toFixed(0)}" cy="${(-180 + Math.sin(a * 1.3) * (30 + (i % 4) * 14)).toFixed(0)}" r="${7 + (i % 3) * 2}" fill="${i % 3 ? '#f4c8d2' : '#fff'}" opacity=".95"/>`; }).join('')}</g>`;
+  return (
+    defs(u) +
+    sky(u, '#d4dcdc', '#f4ecd6') +
+    L('*', `${cloud(300, 150, 1, '#fff', 0.8)}${ridge(560, 70, 121, '#b8c4bc', 150, 0.5)}
+      <rect y="700" width="1600" height="200" fill="#c8c0a0"/><path d="M0 800 Q400 760 800 800 T1600 790 V900 H0Z" fill="#b8b090"/>
+      <g transform="translate(1180 700)"><rect x="-150" y="-20" width="300" height="20" fill="#d4cdbc"/>${[-120, 120].map((x) => `<rect x="${x - 10}" y="-200" width="20" height="180" fill="#a8362c"/>`).join('')}<path d="M-190 -200 Q-120 -216 -90 -270 L90 -270 Q120 -216 190 -200 L180 -186 Q100 -200 70 -240 L-70 -240 Q-100 -200 -180 -186Z" fill="#3d4047"/><path d="M-110 -150 H110" stroke="#a8362c" stroke-width="8"/></g>
+      ${taihuLike(300, 760)}${plum(560, 760, 1.4)}${plum(860, 770, 1.2)}${plum(120, 780, 1.0)}
+      <g fill="#fff" opacity=".8">${Array.from({ length: 24 }, (_, i) => `<circle class="spark" style="animation-delay:${i * 0.2}s" cx="${100 + i * 62}" cy="${300 + (i % 5) * 80}" r="3"/>`).join('')}</g>`) +
+    L('party', figure(700, 840, 1.1, '#8a3f4a', { hair: 'long', arms: 'hold' }) + figure(810, 850, 1.05, '#4a5a7a', { hair: 'long', arms: 'hold' }) + figure(920, 845, 1.0, '#6a4a7a', { hair: 'long', arms: 'hold' }) + figure(1030, 850, 0.9, '#c9593c', { hair: 'long', arms: 'hold' }))
+  );
+}
+function taihuLike(x: number, y: number): string {
+  return `<g transform="translate(${x} ${y}) scale(1.3)" fill="#8e938c"><path d="M-50 0 Q-66 -50 -40 -90 Q-50 -130 -10 -150 Q24 -160 38 -120 Q60 -80 38 0Z"/><ellipse cx="-8" cy="-90" rx="9" ry="16" fill="#3a3a38"/><ellipse cx="14" cy="-44" rx="7" ry="12" fill="#3a3a38"/></g>`;
+}
+
+function archive(u: number): string {
+  return (
+    defs(u) +
+    sky(u, '#2a2a4a', '#4a3a5a', '#6a4a6a') +
+    L('*', `${stars(50, 12, 360)}${cloud(300, 180, 1.4, '#9a8ab0', 0.5)}${cloud(1300, 220, 1.4, '#9a8ab0', 0.5)}
+      <rect y="720" width="1600" height="180" fill="#2a2038"/>
+      ${[0, 1, 2, 3, 4, 5].map((i) => `<g transform="translate(${160 + i * 250} 720)"><rect x="-90" y="-420" width="180" height="420" fill="#3a2a22" stroke="#d9b44a" stroke-width="4"/><rect x="-76" y="-406" width="152" height="392" fill="#2a1e18"/>${[0, 1, 2, 3].map((r) => `<rect x="-70" y="${-398 + r * 98}" width="140" height="10" fill="#6a4a32"/>${Array.from({ length: 5 }, (_, k) => `<rect x="${-62 + k * 26}" y="${-380 + r * 98}" width="20" height="76" fill="${['#c8503e', '#e0a23c', '#6a8a66', '#4f7fb8', '#e8e4d8'][(k + r + i) % 5]}" opacity=".85"/>`).join('')}`).join('')}<rect x="-40" y="-436" width="80" height="22" fill="#d9b44a"/></g>`).join('')}
+      <g transform="translate(800 150)"><rect x="-120" y="-40" width="240" height="70" fill="#1f1a16" stroke="#d9b44a" stroke-width="5"/><text x="0" y="12" text-anchor="middle" font-size="44" font-family="serif" fill="#e8c862" letter-spacing="10">薄命司</text></g>`) +
+    L('fairy', figure(560, 800, 1.2, '#e8e4f0', { hair: 'long', arms: 'hold' }) + `<circle cx="560" cy="560" r="70" fill="none" stroke="#ffd98a" stroke-width="4" opacity=".7"/>`) +
+    L('ce', `<circle cx="1000" cy="620" r="240" fill="url(#hz${u})" class="pulse"/><g transform="translate(1000 700)"><rect x="-170" y="-170" width="340" height="190" fill="#f2ead0" stroke="#5b3220" stroke-width="6"/><path d="M-110 -110 Q-60 -150 -30 -100 Q10 -170 50 -110 Q80 -140 120 -100" stroke="#2a2438" stroke-width="12" fill="none" opacity=".7"/><path d="M-130 -40 h260 M-130 -10 h200" stroke="#5b3220" stroke-width="3" opacity=".6"/></g>${figure(820, 800, 1.0, '#c8383a', { hair: 'cap', arms: 'hold' })}`)
+  );
+}
+
+function cave(u: number): string {
+  return (
+    defs(u) +
+    sky(u, '#d8b8c8', '#f0d4d0', '#f6e6d0') +
+    L('*', `${cloud(260, 150, 1.5, '#fff', 0.7)}${cloud(1340, 190, 1.5, '#fff', 0.7)}${ridge(560, 90, 131, '#d4a8c0', 150, 0.5)}
+      <rect y="740" width="1600" height="160" fill="#e8d0c0"/>
+      ${[160, 440, 1160, 1440].map((x) => `<rect x="${x - 24}" y="80" width="48" height="660" fill="#c8503e" stroke="#7a2a24" stroke-width="3"/><rect x="${x - 36}" y="700" width="72" height="40" fill="#f0e4d0"/>`).join('')}
+      <path d="M130 100 Q800 190 1470 100 L1470 160 Q800 250 130 160Z" fill="#e8b8c8" opacity=".9"/>${Array.from({ length: 16 }, (_, i) => `<path d="M${200 + i * 80} ${150 + Math.sin(i) * 14} v${160 + (i % 3) * 30}" stroke="#e8b8c8" stroke-width="5" opacity=".7"/>`).join('')}
+      <g transform="translate(800 740)"><rect x="-300" y="-60" width="600" height="60" fill="#8a3f4a"/><rect x="-320" y="-80" width="640" height="26" fill="#b8605a"/>
+        <g transform="translate(-180 -80)"><path d="M-30 0 L30 0 L24 -40 Q0 -54 -24 -40Z" fill="#b08a3a"/><path class="smoke-up" d="M0 -50 Q-20 -100 0 -150 Q20 -190 0 -230" stroke="#d8c8d8" stroke-width="8" fill="none" opacity=".6"/></g>
+        <g transform="translate(180 -80)"><path d="M-12 0 Q-26 -22 -10 -44 L-8 -58 h16 L10 -44 Q26 -22 12 0Z" fill="#6f9bb0"/><ellipse cx="60" cy="-6" rx="26" ry="8" fill="#e8dcc0"/></g></g>`) +
+    L('dancers', [300, 420, 540, 1060, 1180, 1300].map((x, i) => figure(x, 840, 0.95, ['#e8b8c8', '#b8d8e8', '#f0e4a8', '#d8b8e8', '#b8e8d0', '#f4c8a8'][i], { hair: 'long', arms: 'up', cls: i % 2 ? 'sway' : 'bob' })).join('')) +
+    L('fairy', figure(800, 800, 1.25, '#f4f0fa', { hair: 'long', arms: 'hold' }) + `<circle cx="800" cy="580" r="74" fill="none" stroke="#ffd98a" stroke-width="4" opacity=".7"/>`) +
+    L('baoyu', figure(980, 820, 1.0, '#c8383a', { hair: 'cap', arms: 'hold' })) +
+    L('wine', `<g transform="translate(800 640)"><ellipse rx="120" ry="20" fill="#d8b8c8" opacity=".7"/><g transform="translate(-60 -10)"><path d="M-12 0 Q-26 -22 -10 -44 L-8 -58 h16 L10 -44 Q26 -22 12 0Z" fill="#c8503e"/></g><g transform="translate(40 -4)"><path d="M-14 0 l-6 -30 h40 l-6 30Z" fill="#e8dcc0"/></g></g>`)
+  );
+}
+
+function mijin(u: number): string {
+  return (
+    defs(u) +
+    sky(u, '#1a1a22', '#2a2a30', '#4a4038') +
+    L('*', `${stars(24, 6, 260)}${ridge(560, 140, 141, '#1f1c22', 150, 1)}${ridge(640, 100, 142, '#14121a', 120, 1)}
+      <rect y="640" width="1600" height="260" fill="#0a0a10"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 190} ${700 + (i % 3) * 50} q50 -16 100 0 t100 0" stroke="#4a4a60" stroke-width="4" fill="none" class="drift"/>`).join('')}
+      <g stroke="#2a2628" stroke-width="6" fill="none">${Array.from({ length: 16 }, (_, i) => `<path d="M${60 + i * 24} 640 l${(i % 3) * 8 - 8} -${40 + (i % 5) * 18}"/><path d="M${1280 + i * 20} 640 l${(i % 3) * 8 - 8} -${40 + (i % 4) * 20}"/>`).join('')}</g>
+      <g transform="translate(800 560)"><text x="0" y="-210" text-anchor="middle" font-size="64" font-family="serif" fill="#8a8a9a" letter-spacing="30" opacity=".8">迷津</text></g>`) +
+    L('raft', `<g transform="translate(1200 700)"><rect x="-100" y="0" width="200" height="14" fill="#5b4636"/>${[-60, 0, 60].map((x) => `<line x1="${x}" y1="0" x2="${x}" y2="14" stroke="#2a2018" stroke-width="3"/>`).join('')}<line x1="80" y1="-60" x2="130" y2="30" stroke="#6b4a2f" stroke-width="5"/></g>${figure(1180, 700, 0.8, '#4a4a40', { hair: 'bald' })}`) +
+    L('monsters', `${[400, 600, 800].map((x, i) => `<g class="bob" transform="translate(${x} ${690 + i * 20})"><path d="M-50 40 Q-40 -40 0 -50 Q40 -40 50 40Z" fill="#14121a"/><circle cx="-14" cy="-10" r="6" fill="#c8383a"/><circle cx="14" cy="-10" r="6" fill="#c8383a"/><path d="M-30 -48 l-10 -30 M30 -48 l10 -30" stroke="#14121a" stroke-width="8"/></g>`).join('')}`) +
+    L('baoyu', figure(1000, 860, 1.1, '#c8383a', { hair: 'cap', arms: 'up' })) +
+    L('fairy', figure(1120, 860, 1.2, '#f4f0fa', { hair: 'long', arms: 'up' }) + `<circle cx="1120" cy="620" r="70" fill="none" stroke="#ffd98a" stroke-width="4" opacity=".7"/>`)
+  );
+}
+
+const SCENES: Record<string, (u: number) => string> = { nuwa, peak, town, study, dream, temple, farm, yamen, lin, zhitong, inn, mansion, ship, hall, rongxi, garden, archive, cave, mijin };
 
 /** 生成场景 SVG（含全部图层，用 setLayers 控制显示） */
 export function sceneSvg(id: string): string {
-  const f = SCENES[id] ?? inkBase;
+  const f = SCENES[id] ?? peak;
   return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="scene-svg" aria-hidden="true"><g class="cam">${f(++uid)}</g></svg>`;
 }
 

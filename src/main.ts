@@ -7,7 +7,7 @@ import { clearSave, emptySave, exportCode, importCode, loadSave, writeSave } fro
 import {
   beatsOf, codexEntries, isCleared, isDone, isUnlocked, loadText, loadTitles, nextChapter, openByPlace, resolveExcerpt,
 } from './game.ts';
-import { sceneSvg, setCam, setLayers } from './scenes.ts';
+import { ART_SCENES, sceneSvg, setCam, setLayers } from './scenes.ts';
 import { openWorld } from './world.ts';
 
 const app = document.getElementById('app')!;
@@ -210,7 +210,7 @@ function showScene(id: string, layers: string[], cam?: [number, number, number])
     const holder = h('div', { class: 'scene-holder in' });
     holder.innerHTML = sceneSvg(id);
     g.wrap.append(holder);
-    void findArt(id).then((url) => {
+    if (ART_SCENES.includes(id)) void findArt(id).then((url) => {
       if (!url || !holder.isConnected) return;
       const im = h('img', { class: 'scene-art', src: url, alt: '' });
       holder.append(im);
@@ -276,6 +276,34 @@ function startEvent(ev: EventNode): void {
   const g = G!;
   g.ev = ev;
   g.beats = beatsOf(ev);
+  if (!ev.beats?.length && ev.pages.some((p) => p.verse)) {
+    // 诗词也要出现在对话框里：读到原文后，把诗句按对子插到心语之后
+    void quotesOf(g.ch, ev).then((qs) => {
+      if (G !== g || g.ev !== ev) return;
+      const verses: Beat[] = [];
+      ev.pages.forEach((p, k) => {
+        if (!p.verse || !qs[k]) return;
+        // 短句两句一屏；整行很长的（曲、赋）按标点断成小段
+        const lines = qs[k].split('\n').map((x) => x.trim()).filter(Boolean).flatMap((ln) => {
+          if (ln.length <= 34) return [ln];
+          const parts = ln.match(/[^，。；！？、]+[，。；！？、”’]*/g) ?? [ln];
+          const out: string[] = [];
+          let cur = '';
+          for (const q of parts) {
+            if (cur && (cur + q).length > 26) { out.push(cur); cur = ''; }
+            cur += q;
+          }
+          if (cur) out.push(cur);
+          return out;
+        });
+        const per = 2;
+        for (let a = 0; a < lines.length; a += per) verses.push({ text: lines.slice(a, a + per).join('\n'), kind: 'after' });
+      });
+      let at = g.beats.findIndex((b) => b.kind === 'after');
+      if (at < 0) at = g.beats.length;
+      g.beats.splice(Math.max(at, g.i + 1), 0, ...verses);
+    });
+  }
   g.i = -1;
   g.ready = false;
   g.options.classList.add('hidden');
@@ -348,9 +376,9 @@ function proceed(): void {
     opts.push(h('button', { class: 'opt', onclick: () => startEvent(e) },
       h('span', {}, e.title), e.kind !== 'main' ? h('em', {}, e.kind === 'hidden' ? '隐' : '旁') : null));
   }
-  if (dests.length) {
-    const names = dests.map((d) => placeAt(findPlace(d)!, ch.n)?.name ?? '').join('、');
-    opts.push(h('button', { class: 'opt go', onclick: () => showWorld(false, dests) }, h('span', {}, `前往 · ${names}`), h('em', {}, '总图')));
+  for (const d of dests) {
+    const v = placeAt(findPlace(d)!, ch.n);
+    opts.push(h('button', { class: 'opt go', onclick: () => goTo(d) }, h('span', {}, `前往 · ${v?.name ?? ''}`), v?.sub ? h('em', {}, v.sub) : null));
   }
   if (cleared) {
     const next = nextChapter(ch);
@@ -360,6 +388,16 @@ function proceed(): void {
   }
   g.options.replaceChildren(h('div', { class: 'opt-title' }, title), ...opts.filter((x): x is HTMLElement => !!x));
   g.options.classList.remove('hidden');
+}
+
+/** 直接转场：不经过总图，背景在下一件事开始时自行切换 */
+function goTo(id: string): void {
+  const g = G!;
+  save.at = id;
+  save.visited[id] = 1;
+  persist();
+  g.options.classList.add('hidden');
+  proceed();
 }
 
 /* ───────────── 总图 ───────────── */

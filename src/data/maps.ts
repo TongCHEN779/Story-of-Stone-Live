@@ -15,11 +15,11 @@ export const REGIONS: Region[] = [
   { id: 'jing', name: '神京', x: 470, y: 250, w: 440, h: 310, kind: 'city' },
   { id: 'gusu', name: '姑苏', x: 1000, y: 580, w: 560, h: 290, kind: 'town' },
   { id: 'yangzhou', name: '扬州', x: 900, y: 380, w: 300, h: 100, kind: 'town' },
+  { id: 'jinling', name: '金陵', x: 680, y: 640, w: 170, h: 90, kind: 'town' },
 ];
 
 /** 暂时只作点缀的名城（后文会用到） */
 export const LANDMARKS: Landmark[] = [
-  { id: 'jinling', name: '金陵', x: 760, y: 690 },
 ];
 
 export const PLACES: Place[] = [
@@ -40,15 +40,24 @@ export const PLACES: Place[] = [
   { id: 'zhitong', name: '智通寺', sub: '郭外，门巷倾颓', x: 930, y: 440, region: 'yangzhou', icon: 'temple', from: 2 },
   { id: 'cunsi', name: '村肆', sub: '山环水旋处的小酒店', x: 1120, y: 450, region: 'yangzhou', icon: 'house', from: 2 },
   // 神京：宁荣二府与大观园
-  { id: 'rongmen', name: '荣国府', sub: '敕造荣国府', x: 570, y: 400, region: 'jing', icon: 'hall', from: 2 },
-  { id: 'jiamu', name: '贾母院', sub: '荣国府正院', x: 570, y: 480, region: 'jing', icon: 'hall', from: 3 },
-  { id: 'ningfu', name: '宁国府', sub: '敕造宁国府', x: 800, y: 400, region: 'jing', icon: 'hall', from: 2 },
-  { id: 'huifang', name: '会芳园', sub: '宁国府的花园', x: 690, y: 500, region: 'jing', icon: 'garden', until: 15 },
+  { id: 'rongmen', name: '荣国府', sub: '敕造荣国府', x: 570, y: 410, region: 'jing', icon: 'hall', from: 2 },
+  { id: 'jiamu', name: '贾母院', sub: '荣国府正院', x: 570, y: 490, region: 'jing', icon: 'hall', from: 3 },
+  { id: 'ningfu', name: '宁国府', sub: '敕造宁国府', x: 810, y: 410, region: 'jing', icon: 'hall', from: 2 },
+  { id: 'huifang', name: '会芳园', sub: '宁国府的花园', x: 700, y: 500, region: 'jing', icon: 'garden', until: 15 },
+  { id: 'xingyuan', name: '贾赦院', sub: '荣府花园隔断出来的另一所院落', x: 520, y: 335, region: 'jing', icon: 'hall', from: 3 },
+  { id: 'rongxi', name: '荣禧堂', sub: '荣国府正堂，王夫人东耳房', x: 680, y: 350, region: 'jing', icon: 'hall', from: 3 },
+  { id: 'lixiang', name: '梨香院', sub: '荣府东北角，当日荣公养静之所', x: 820, y: 505, region: 'jing', icon: 'house', from: 4 },
+  // 金陵
+  { id: 'yingtian', name: '应天府衙', sub: '金陵，新任知府贾雨村', x: 760, y: 690, region: 'jinling', icon: 'gate', from: 3 },
+  // 太虚幻境内
+  { id: 'bomingsi', name: '薄命司', sub: '金陵十二钗的册籍都在这里', x: 1390, y: 200, region: 'taixu', icon: 'cloud', from: 5 },
+  { id: 'xiangdong', name: '遣香洞', sub: '放春山，警幻仙姑的住处', x: 1180, y: 235, region: 'taixu', icon: 'cloud', from: 5 },
+  { id: 'mijin', name: '迷津', sub: '深有万丈，遥亘千里', x: 1470, y: 110, region: 'taixu', icon: 'cloud', from: 5 },
   {
     id: 'daguanyuan',
     name: '大观园',
     sub: '',
-    x: 690,
+    x: 700,
     y: 500,
     region: 'jing',
     icon: 'garden',
@@ -73,6 +82,14 @@ export const LINKS: [string, string][] = [
   ['linfu', 'cunsi'],
   ['zhitong', 'cunsi'],
   ['rongmen', 'jiamu'],
+  ['rongmen', 'xingyuan'],
+  ['rongmen', 'rongxi'],
+  ['ningfu', 'lixiang'],
+  ['rongmen', 'lixiang'],
+  ['linfu', 'yingtian'],
+  ['taixu', 'bomingsi'],
+  ['taixu', 'xiangdong'],
+  ['xiangdong', 'mijin'],
   ['rongmen', 'ningfu'],
   ['rongmen', 'huifang'],
   ['ningfu', 'huifang'],
