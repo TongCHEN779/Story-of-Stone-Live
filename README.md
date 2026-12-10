@@ -13,7 +13,8 @@ npm run build      # 构建到 dist/
 
 现状：序章与第 1 回已可玩。设计与路线见 [docs/design.md](docs/design.md)。
 
-## 画面与手绘图
-- 场景插画默认是程序绘制的水墨手绘风 SVG（`src/scenes.ts`），总图是古地图风格（`src/mapart.ts`）。
-- 想换成真正的手绘图：把 `public/art/<场景id>.webp|jpg|png` 放进去即可自动替换，详见 `public/art/README.md`。
+## 画面与图片
+- 场景图放在 `public/art/<场景id>.webp|jpg|png`，有图的场景直接用图；目前已有 nuwa、peak、town、study、dream、temple、farm 七张 AI 图（提示词见 `public/art/PROMPTS.md`）。
+- 还没有图的场景由 `src/scenes.ts` 用代码画成水墨剪影风格（第 2 回用到 yamen、lin、zhitong、inn、mansion）。以后给它们补图，只要把同名文件放进 `public/art/`，就会自动替换。
+- 总图是古地图风格（`src/mapart.ts`）。
 - 画面卡顿时会自动切到“简化画面”，也可在菜单里手动切换。

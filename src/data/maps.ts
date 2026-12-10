@@ -14,11 +14,11 @@ export const REGIONS: Region[] = [
   { id: 'taixu', name: '太虚幻境', x: 1040, y: 30, w: 520, h: 240, kind: 'sky' },
   { id: 'jing', name: '神京', x: 470, y: 250, w: 440, h: 310, kind: 'city' },
   { id: 'gusu', name: '姑苏', x: 1000, y: 580, w: 560, h: 290, kind: 'town' },
+  { id: 'yangzhou', name: '扬州', x: 900, y: 380, w: 300, h: 100, kind: 'town' },
 ];
 
 /** 暂时只作点缀的名城（后文会用到） */
 export const LANDMARKS: Landmark[] = [
-  { id: 'yangzhou', name: '扬州', x: 1010, y: 520 },
   { id: 'jinling', name: '金陵', x: 760, y: 690 },
 ];
 
@@ -34,6 +34,11 @@ export const PLACES: Place[] = [
   { id: 'hulumiao', name: '葫芦庙', sub: '贾雨村寄居之处', x: 1230, y: 780, region: 'gusu', icon: 'temple' },
   { id: 'jie', name: '街前', sub: '', x: 1370, y: 720, region: 'gusu', icon: 'street' },
   { id: 'fengjia', name: '封家 · 大如州', sub: '甄士隐岳丈家', x: 1480, y: 650, region: 'gusu', icon: 'house' },
+  { id: 'fuya', name: '大如州府衙', sub: '新任知府贾雨村', x: 1400, y: 570, region: 'gusu', icon: 'gate', from: 2 },
+  // 扬州
+  { id: 'linfu', name: '巡盐御史林府', sub: '扬州，林如海宅', x: 1010, y: 500, region: 'yangzhou', icon: 'hall', from: 2 },
+  { id: 'zhitong', name: '智通寺', sub: '郭外，门巷倾颓', x: 930, y: 440, region: 'yangzhou', icon: 'temple', from: 2 },
+  { id: 'cunsi', name: '村肆', sub: '山环水旋处的小酒店', x: 1120, y: 450, region: 'yangzhou', icon: 'house', from: 2 },
   // 神京：宁荣二府与大观园
   { id: 'rongmen', name: '荣国府', sub: '敕造荣国府', x: 570, y: 400, region: 'jing', icon: 'hall', from: 2 },
   { id: 'jiamu', name: '贾母院', sub: '荣国府正院', x: 570, y: 480, region: 'jing', icon: 'hall', from: 3 },
@@ -63,6 +68,10 @@ export const LINKS: [string, string][] = [
   ['zhenfu', 'hulumiao'],
   ['hulumiao', 'jie'],
   ['jie', 'fengjia'],
+  ['fengjia', 'fuya'],
+  ['linfu', 'zhitong'],
+  ['linfu', 'cunsi'],
+  ['zhitong', 'cunsi'],
   ['rongmen', 'jiamu'],
   ['rongmen', 'ningfu'],
   ['rongmen', 'huifang'],
