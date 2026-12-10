@@ -32,6 +32,10 @@ export const ch01: Chapter = {
       kind: 'side',
       needs: ['e1_kong'],
       voice: '这四句，是我自己刻在最前面的。',
+      beats: [
+        { text: '这四句，是我自己刻在最前面的。', kind: 'voice' },
+        { text: '无材可去补苍天，枉入红尘若许年。\n此系身前身后事，倩谁记去作奇传？', kind: 'after' },
+      ],
       pages: [{ from: '无材可去补苍天', to: '倩谁记去作奇传？', verse: true }],
       collect: { id: 'c_ji', name: '无材补天偈', note: '石头自题：无材可去补苍天，枉入红尘若许年。' },
     },
@@ -72,6 +76,11 @@ export const ch01: Chapter = {
       kind: 'hidden',
       needs: ['e1_names'],
       voice: '都云作者痴。我只是想让人知道，这上面每一个字，都是真的。',
+      beats: [
+        { text: '空空道人抄完，在末尾题了一首绝句。', kind: 'voice' },
+        { text: '满纸荒唐言，一把辛酸泪。\n都云作者痴，谁解其中味。', kind: 'after' },
+        { text: '我只是想让人知道，这上面每一个字，都是真的。', kind: 'voice' },
+      ],
       pages: [{ from: '满纸荒唐言', to: '谁解其中味。', verse: true }],
       collect: { id: 'c_xin', name: '一把辛酸泪', note: '满纸荒唐言，一把辛酸泪。都云作者痴，谁解其中味？' },
     },

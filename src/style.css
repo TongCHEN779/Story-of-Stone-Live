@@ -99,7 +99,7 @@ button:disabled { cursor: default; }
 .dialog-box { position: absolute; left: 50%; bottom: 4.5vh; transform: translateX(-50%); width: min(920px, 92vw); min-height: 7.5rem; padding: 1.6rem 2rem 1.2rem; background: rgba(14,11,9,.78); border: 1px solid rgba(233,207,142,.4); border-radius: 3px; backdrop-filter: blur(6px); transition: opacity .4s, left .3s; z-index: 4; }
 .dialog-box.hidden, .options.hidden { opacity: 0; pointer-events: none; }
 .speaker { position: absolute; top: -.8rem; left: 1.4rem; background: var(--red); color: #fbf3e2; padding: 0 .8em; font-size: .85rem; letter-spacing: .15em; border-radius: 2px; }
-.line { margin: 0; font-family: var(--kai); font-size: clamp(1.15rem, 2.3vw, 1.5rem); line-height: 2; letter-spacing: .06em; min-height: 3rem; }
+.line { white-space: pre-line; margin: 0; font-family: var(--kai); font-size: clamp(1.15rem, 2.3vw, 1.5rem); line-height: 2; letter-spacing: .06em; min-height: 3rem; }
 .dialog-box.after .line { color: var(--gold); }
 .more { position: absolute; right: 1.2rem; bottom: .5rem; color: var(--gold); opacity: 0; font-size: .8rem; }
 .dialog-box.done .more { opacity: 1; animation: blink 1s infinite alternate; }
